@@ -109,6 +109,12 @@ it('두 번, 세 번 빠르게 눌러도 한 번만 산다. 잠시 뒤에는 또
   expect(stored().bought).toEqual(items(2));
 });
 
+it('산 직후에도 다른 아이템은 바로 살 수 있다', async () => {
+  const app = await open(RICH);
+  expect([await app.buy('hammer'), await app.buy('shuffle')]).toEqual(['bought', 'bought']);
+  expect(stored().bought).toEqual(items(1, 1));
+});
+
 it('서버의 코인으로 판단한다. 다른 기기에서 써서 모자라면 사지 않고 화면을 맞춘다', async () => {
   const app = await open({});
   put({ bought: items(0, 2) });
@@ -203,7 +209,7 @@ it('확인도 못 하면 샀다고도 못 샀다고도 하지 않는다. 다시 
   expect(app.getShopState().phase).toBe('checking');
   await late();
   expect(await done).toBe('unknown');
-  expect(app.getShopState()).toEqual({ phase: 'unknown', owner: 'me', item: 'hammer' });
+  expect(app.getShopState()).toEqual({ phase: 'unknown', owner: 'me', item: 'hammer', result: null });
   expect(await app.buy('shuffle')).toBeNull();
   server.hang = false;
   expect(await app.recheck()).toBe('failed');

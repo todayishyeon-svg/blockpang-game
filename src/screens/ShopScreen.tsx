@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
 import { useGame } from '../app/hooks';
 import { ITEMS, UI } from '../assets';
@@ -11,8 +11,7 @@ import { BUY_FAILED, BUY_UNKNOWN } from '../services/errors';
 import type { ItemCount } from '../services/save';
 import { coinsOf } from '../services/save';
 import { PRICES } from '../services/saveData';
-import type { Outcome } from '../services/shop';
-import { buy, getShopState, recheck, subscribeShop } from '../services/shop';
+import { buy, getShopState, recheck, resultSeen, subscribeShop } from '../services/shop';
 import './ShopScreen.css';
 
 const GOODS: { item: keyof ItemCount; name: string; lines: [string, string] }[] = [
@@ -31,11 +30,21 @@ export function ShopScreen() {
   const phase = shop.owner === uid ? shop.phase : 'idle';
   const [failed, setFailed] = useState(false);
 
-  const settle = async (item: keyof ItemCount, work: Promise<Outcome | null>) => {
-    setFailed(false);
-    const outcome = await work;
-    if (outcome === 'failed') setFailed(true);
-    if (outcome === 'bought') showToast(`${GOODS.find((goods) => goods.item === item)!.name} 1개를 샀어요`);
+  // 사는 동안 다른 화면에 다녀왔어도 결과를 알린다.
+  useEffect(() => {
+    const tell = () => {
+      const { owner, item, result } = getShopState();
+      if (!result || owner !== uid) return;
+      resultSeen();
+      setFailed(result === 'failed');
+      if (result === 'bought') showToast(`${GOODS.find((goods) => goods.item === item)!.name} 1개를 샀어요`);
+    };
+    tell();
+    return subscribeShop(tell);
+  }, [uid, showToast]);
+  const ask = (work: Promise<unknown>) => {
+    if (getShopState().phase !== 'idle') setFailed(false);
+    void work;
   };
 
   return (
@@ -44,7 +53,7 @@ export function ShopScreen() {
       <div className="scroll shop">
         {failed && phase === 'idle' && <p role="alert" className="alert">{BUY_FAILED}</p>}
         {phase === 'checking' && <p role="status" className="notice">답이 늦어지고 있어요. 구매했는지 확인하는 중이에요</p>}
-        {phase === 'unknown' && <div role="alert" className="notice"><span>{BUY_UNKNOWN}</span><Button onClick={() => void settle(shop.item!, recheck())}>다시 확인</Button></div>}
+        {phase === 'unknown' && <div role="alert" className="notice"><span>{BUY_UNKNOWN}</span><Button onClick={() => ask(recheck())}>다시 확인</Button></div>}
         <SaveNotice />
         {GOODS.map(({ item, name, lines }) => {
           const price = PRICES[item];
@@ -61,7 +70,7 @@ export function ShopScreen() {
               {lack > 0 ? (
                 <button type="button" disabled className="shop-lack jua"><img src={UI.coin} alt="" width={26} height={26} /><span>{price}</span><small>{lack}코인 모자라요</small></button>
               ) : (
-                <Button look="primary" aria-label={`${name}, ${price}코인에 사기`} aria-disabled={phase !== 'idle'} onClick={() => void settle(item, buy(item))}>
+                <Button look="primary" aria-label={`${name}, ${price}코인에 사기`} aria-disabled={phase !== 'idle'} onClick={() => ask(buy(item))}>
                   <img src={UI.coin} alt="" width={26} height={26} /><span>{price}</span><span>{phase === 'buying' && shop.item === item ? '사는 중' : '사기'}</span>
                 </Button>
               )}

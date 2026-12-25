@@ -5,8 +5,12 @@ import { currentOwner, refreshSave, transactSave } from './save';
 import { PRICES, coinsOf } from './saveData';
 
 /** checking은 8초를 넘겨 서버에 확인하는 중, unknown은 확인도 하지 못한 상태다. */
-export interface ShopState { phase: 'idle' | 'buying' | 'checking' | 'unknown'; owner: string | null; item: keyof ItemCount | null }
 export type Outcome = 'bought' | 'failed' | 'unknown';
+export interface ShopState {
+  phase: 'idle' | 'buying' | 'checking' | 'unknown'; owner: string | null; item: keyof ItemCount | null;
+  /** 아직 알리지 않은 구매 결과. 사는 동안 상점을 나갔다 와도 알리려고 여기에 둔다. */
+  result: Exclude<Outcome, 'unknown'> | null;
+}
 
 interface Attempt {
   owner: string;
@@ -17,12 +21,12 @@ interface Attempt {
   abandoned: boolean;
 }
 
-const IDLE: ShopState = { phase: 'idle', owner: null, item: null };
+const IDLE: ShopState = { phase: 'idle', owner: null, item: null, result: null };
 let state = IDLE;
 let doubt: Attempt | null = null;
-/** 서버가 빨리 답하면 두 번 누르기의 두 번째가 새 구매가 된다. 산 직후에 누른 것은 같은 누르기로 본다. */
+/** 서버가 빨리 답하면 두 번 누르기의 두 번째가 새 구매가 된다. 산 직후에 같은 버튼을 누른 것은 같은 누르기로 본다. */
 const DOUBLE_PRESS_MS = 600;
-let boughtAt = -Infinity;
+let last: { item: keyof ItemCount; at: number } | null = null;
 const listeners = new Set<() => void>();
 
 export const getShopState = () => state;
@@ -34,6 +38,15 @@ function publish(next: ShopState) {
   state = next;
   listeners.forEach((notify) => notify());
 }
+
+/** 구매를 끝내고 결과를 남긴다. 화면이 알린 뒤 resultSeen으로 지운다. */
+function finish(owner: string, item: keyof ItemCount, result: 'bought' | 'failed') {
+  doubt = null;
+  if (result === 'bought') last = { item, at: performance.now() };
+  publish({ phase: 'idle', owner, item, result });
+  return result;
+}
+export const resultSeen = () => { if (state.phase === 'idle') publish(IDLE); };
 
 const REFUSED = ['permission-denied', 'unauthenticated', 'invalid-argument', 'resource-exhausted'];
 /** 서버가 거절한 것이 분명하면 true. 답을 못 받은 것이면 저장됐을 수도 있다. */
@@ -55,7 +68,7 @@ const purchase = (attempt: Attempt) => (save: Save) => {
  */
 async function check(attempt: Attempt): Promise<Outcome> {
   const { owner, item } = attempt;
-  publish({ phase: 'checking', owner, item });
+  publish({ phase: 'checking', owner, item, result: null });
   let bought = false;
   try {
     await withTimeout(transactSave((save) => {
@@ -64,43 +77,35 @@ async function check(attempt: Attempt): Promise<Outcome> {
     }, owner));
   } catch {
     doubt = attempt;
-    publish({ phase: 'unknown', owner, item });
+    publish({ phase: 'unknown', owner, item, result: null });
     return 'unknown';
   }
-  doubt = null;
-  publish(IDLE);
-  return bought ? 'bought' : 'failed';
+  return finish(owner, item, bought ? 'bought' : 'failed');
 }
 
 /** 아이템 1개를 산다. 사는 중이면 아무것도 하지 않고 null을 돌려준다. 실패해도 나중에 다시 보내지 않는다. */
 export async function buy(item: keyof ItemCount): Promise<Outcome | null> {
   const owner = currentOwner();
   if (state.phase !== 'idle' && state.owner === owner) return null;
-  if (performance.now() - boughtAt < DOUBLE_PRESS_MS) return null;
-  if (owner === null || !navigator.onLine) return 'failed';
+  if (last?.item === item && performance.now() - last.at < DOUBLE_PRESS_MS) return null;
+  if (owner === null) return 'failed';
+  if (!navigator.onLine) return finish(owner, item, 'failed');
   const attempt: Attempt = { owner, item, target: 0, abandoned: false };
   doubt = null;
-  publish({ phase: 'buying', owner, item });
+  publish({ phase: 'buying', owner, item, result: null });
   const work = transactSave(purchase(attempt), owner);
-  // 확인하지 못한 구매가 늦게라도 되면 안내를 거둔다.
-  work.then(() => {
-    if (doubt !== attempt || state.phase !== 'unknown') return;
-    doubt = null;
-    publish(IDLE);
-  }, () => {});
+  // 확인하지 못한 구매가 늦게라도 되면 샀다고 알린다.
+  work.then(() => { if (doubt === attempt && state.phase === 'unknown') finish(owner, item, 'bought'); }, () => {});
   try {
     await withTimeout(work);
   } catch (error) {
     attempt.abandoned = true;
     if (attempt.target > 0 && !isRefused(error)) return check(attempt);
-    publish(IDLE);
     // 코인이 모자란 것은 다른 기기에서 썼기 때문이다. 화면의 코인을 서버에 맞춘다.
     if (!(error instanceof TimeoutError)) void refreshSave();
-    return 'failed';
+    return finish(owner, item, 'failed');
   }
-  boughtAt = performance.now();
-  publish(IDLE);
-  return 'bought';
+  return finish(owner, item, 'bought');
 }
 
 /** 확인하지 못한 구매를 다시 확인한다. */

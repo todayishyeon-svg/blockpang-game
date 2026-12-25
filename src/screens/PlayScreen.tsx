@@ -138,7 +138,8 @@ function Play({ onReload }: { onReload: () => void }) {
       </section>
 
       <GameCanvas
-        onReady={start} onHud={setHud} onTurn={onTurn}
+        // 판이 준비되기 전에 누른 망치는 판이 모르므로 고르기를 푼다.
+        onReady={() => { setArmed(false); return start(); }} onHud={setHud} onTurn={onTurn}
         onCleared={() => navigate(`/result/${stageId}`, { replace: true })}
         onFailed={() => navigate(`/fail/${stageId}`, { replace: true })}
       />

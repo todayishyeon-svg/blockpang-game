@@ -16,7 +16,7 @@ import { items, saveOf } from './save.helpers';
 const server = vi.hoisted(() => ({
   user: undefined as { uid: string; isAnonymous: boolean } | null | undefined,
   docs: new Map<string, Record<string, unknown>>(), fail: new Map<string, string>(), log: [] as string[], made: 0,
-  hang: false, heard: new Set<(user: unknown) => void>(),
+  hang: false, gate: null as Promise<void> | null, heard: new Set<(user: unknown) => void>(),
   /** 로그인 창에서 고를 계정. 창을 연 순서는 log에 남는다. */
   google: { uid: 'google', isAnonymous: false }, taken: false,
 }));
@@ -55,6 +55,7 @@ vi.mock('firebase/firestore/lite', () => ({
   getDoc: async (path: string) => { attempt(`get ${path}`); const data = server.docs.get(path); return { exists: () => data !== undefined, data: () => data }; },
   runTransaction: async (_: unknown, work: (tx: object) => Promise<unknown>) => {
     if (server.hang) await new Promise(() => {});
+    if (server.gate) await server.gate;
     const writes: (() => void)[] = [];
     const result = await work({
       get: async (path: string) => { attempt(`get ${path}`); const data = server.docs.get(path); return { exists: () => data !== undefined, data: () => data }; },
@@ -165,7 +166,7 @@ const READ_FAILED = '기록을 불러오지 못했어요. 다시 시도해 주�
 
 beforeEach(() => {
   localStorage.clear();
-  Object.assign(server, { user: null, made: 0, hang: false, log: [], taken: false });
+  Object.assign(server, { user: null, made: 0, hang: false, gate: null, log: [], taken: false });
   server.docs.clear(); server.fail.clear(); server.heard.clear();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); expect(server.heard.size).toBe(0); });
@@ -1051,6 +1052,21 @@ describe('상점과 아이템', () => {
     await reload();
     window.dispatchEvent(new Event('online'));
     expect([coins(), saveDoc().bought]).toEqual(['200', items()]);
+  });
+
+  it.each([['bought', '망치 1개를 샀어요'], ['failed', FAILED]])('사는 동안 다른 화면에 다녀와도 결과를 알린다: %s', async (how, text) => {
+    put();
+    await open('/shop');
+    let release = () => {};
+    server.gate = new Promise<void>((done) => { release = done; });
+    await press('망치, 100코인에 사기');
+    await press('홈으로');
+    expect(where).toBe('/');
+    if (how === 'failed') server.fail.set('get saves/me', 'unavailable');
+    await act(async () => { release(); await new Promise((done) => setTimeout(done, 20)); });
+    server.gate = null;
+    await press(/^상점, 가진 코인/, 'link');
+    expect(await screen.findByText(text)).toBeTruthy();
   });
 
   it('쓴 망치와 섞기는 새로고침해도 되돌아오지 않고, 서버에는 판이 끝날 때 보낸다', async () => {
