@@ -59,7 +59,7 @@ export function mergeSaves(a: Progress, b: Progress): Progress {
 }
 
 /** firestore.rules의 validName과 같다. 공백이나 보이지 않는 글자만으로 된 이름은 쓸 수 없다. */
-const isName = (value: unknown): value is string => typeof value === 'string' && value.length >= 2 && value.length <= 10 && /[^\s\p{Z}\p{C}\u3164]/u.test(value);
+export const isNickname = (value: unknown): value is string => typeof value === 'string' && value.length >= 2 && value.length <= 10 && /[^\s\p{Z}\p{C}\u3164]/u.test(value);
 
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 export const isCount = (value: unknown, max = Number.MAX_SAFE_INTEGER): value is number => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= max;
@@ -72,7 +72,7 @@ function parseItems(value: unknown): ItemCount | null {
 export function parseSave(value: unknown): Save | null {
   if (!isRecord(value) || value.version !== 1 || !isRecord(value.stages)) return null;
   const { nickname, replayClears } = value;
-  if (!isName(nickname) || !isCount(replayClears, MAX_CLEARS)) return null;
+  if (!isNickname(nickname) || !isCount(replayClears, MAX_CLEARS)) return null;
   const [bought, used] = [parseItems(value.bought), parseItems(value.used)];
   if (!bought || !used || ITEMS.some((item) => used[item] > bought[item])) return null;
   const stages: Progress['stages'] = {};

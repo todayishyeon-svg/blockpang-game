@@ -5,7 +5,7 @@ import { db } from './firebase';
 import type { LocalSave } from './local';
 import { canPersist, localSave } from './local';
 import type { RunResult, Save } from './saveData';
-import { addRun, isRunResult, mergeSaves, newSave, parseSave, sameSave } from './saveData';
+import { addRun, isNickname, isRunResult, mergeSaves, newSave, parseSave, sameSave } from './saveData';
 
 export { coinsOf, mergeSaves } from './saveData';
 export type { ItemCount, Progress, RunResult, Save } from './saveData';
@@ -49,6 +49,7 @@ function writeServer(owner: string, fresh: Save): Promise<Save> {
   const ref = doc(db, 'saves', owner);
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
+    if (held) throw new Error('기록을 지우는 중이에요');
     const server = snapshot.exists() ? parseSave(snapshot.data()) : null;
     // 모르는 형식(새 버전 앱이 쓴 값 등)은 덮어쓰지 않는다.
     if (snapshot.exists() && !server) throw new Error('서버 세이브의 형식이 달라요');
@@ -60,6 +61,10 @@ function writeServer(owner: string, fresh: Save): Promise<Save> {
   });
 }
 
+/** 기록을 지우는 중. 보내던 저장이 지운 세이브를 다시 만들지 않게 한다. */
+let held = false;
+export const holdSave = (hold: boolean) => { held = hold; };
+
 let started = 0;
 let applied = 0;
 let active: { owner: string; sent: string; done: Promise<SaveState> } | null = null;
@@ -67,7 +72,7 @@ let active: { owner: string; sent: string; done: Promise<SaveState> } | null = n
 /** 서버에 저장된 값을 이 기기에 반영한다. 그사이 새로 깬 판이 있으면 미전송 표시가 남는다. */
 function applyServer(owner: string, order: number, server: Save) {
   // 로그아웃하거나 계정을 바꾼 뒤에 온 결과로 지운 기록을 되살리지 않는다. 보내지 못한 표시는 남아서 다음에 다시 보낸다.
-  if (owner !== uid) return;
+  if (owner !== uid || held) return;
   // 8초를 넘긴 옛 요청이 더 새 요청보다 늦게 도착했다. 새 결과에 이미 들어 있다.
   if (order < applied) return;
   applied = order;
@@ -131,7 +136,26 @@ export function loadSave(owner: string): LoadedSave {
 
 /** 미전송 기록을 서버에 보낸다. 보낼 것이 없으면 서버를 부르지 않는다. */
 export async function flush(): Promise<SaveState> {
-  return uid !== null && localSave(uid).read()?.pending ? sync(uid, 'save') : state;
+  return uid !== null && !held && localSave(uid).read()?.pending ? sync(uid, 'save') : state;
+}
+
+/** 실패 안내의 "다시 시도". 보내지 못한 것이 있으면 보내고, 없으면 다시 읽는다. */
+export async function refreshSave(): Promise<SaveState> {
+  return uid === null ? state : sync(uid, localSave(uid).read()?.pending ? 'save' : 'read');
+}
+
+/** 닉네임을 이 기기에 먼저 반영하고 서버에 저장한다. */
+export async function renameSave(nickname: string): Promise<SaveState> {
+  if (uid === null) throw new Error('loadSave를 먼저 불러야 해요');
+  if (!isNickname(nickname)) throw new RangeError('닉네임의 형식이 잘못됐어요');
+  const slot = localSave(uid);
+  const local = slot.read() ?? { save: newSave(), pending: false, runId: null, tempName: true };
+  if (local.save.nickname !== nickname || local.tempName) {
+    const save = { ...local.save, nickname };
+    slot.write({ ...local, save, pending: true, tempName: false });
+    publish(uid, { save, pending: true });
+  }
+  return flush();
 }
 
 /** 끝난 판을 이 기기에 먼저 반영하고 서버에 저장한다. 같은 runId는 한 번만 반영한다. */

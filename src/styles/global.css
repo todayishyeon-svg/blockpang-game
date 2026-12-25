@@ -33,3 +33,7 @@ a img, a svg, button img, button svg { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* 금방 끝나면 보이지 않도록 조금 뒤에 나타난다. */
+.route-loading { position: fixed; left: 50%; top: 16px; z-index: 50; translate: -50% 0; padding: 8px 16px; border-radius: var(--radius-button); background: var(--ink); color: var(--white); font: 700 15px/22px var(--font-body); animation: appear 0.2s 0.3s backwards; }
+@keyframes appear { from { opacity: 0; } }

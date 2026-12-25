@@ -135,7 +135,15 @@ function parseRankings(value: unknown): RankingCache | null {
 
 export const localSession = (uid: string) => slot<Session>(`${uid}:session`, parseSession, ({ runId, game }) => ({ runId, game: serialize(game) }));
 export const localSave = (uid: string) => slot(`${uid}:save`, parseLocalSave);
+/** 결과 화면의 계정 연결 권유를 닫았는지 */
+export const localOfferClosed = (uid: string) => slot(`${uid}:offerClosed`, (value) => (value === true ? value : null));
 // 아래 셋은 계정이 바뀌어도 이어져야 해서 uid로 나누지 않는다.
 export const localPendingMerge = slot('pendingMerge', parsePendingMerge);
 export const localSettings = slot('settings', parseSettings);
 export const localRankings = slot('rankings', parseRankings);
+
+/** 한 계정의 기록을 이 기기에서 지운다. 소리 설정과 랭킹 보관본은 계정의 기록이 아니라서 남긴다. */
+export function clearLocal(uid: string): void {
+  for (const each of [localSession(uid), localSave(uid), localOfferClosed(uid)]) each.remove();
+  if (localPendingMerge.read()?.uid === uid) localPendingMerge.remove();
+}

@@ -1,10 +1,3 @@
-.start-cover { position: absolute; left: 0; top: calc(-34px - var(--short) * 0.6); width: 100%; height: 812px; object-fit: cover; }
-.start-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 260px; background: var(--cover-fade); }
-.start-actions { position: absolute; left: 24px; right: 24px; bottom: 40px; display: flex; flex-direction: column; gap: 12px; }
-.start-actions .alert { text-align: center; }
 .start-guest { height: 64px; font-size: 24px; }
 .start-google { height: 58px; font-size: 19px; }
-.start-actions .note { margin: 2px auto 0; font-size: 14px; line-height: 21px; }
-.start-inapp { padding: 14px 16px 16px; border-radius: var(--radius-card); background: var(--white); }
-.start-inapp p { margin-bottom: 12px; text-align: center; font-size: 15px; line-height: 22px; }
-.start-inapp .button { width: 100%; height: 50px; }
+.start-inapp { padding: 14px 16px; border-radius: var(--radius-card); background: var(--white); text-align: center; font-size: 15px; line-height: 22px; }

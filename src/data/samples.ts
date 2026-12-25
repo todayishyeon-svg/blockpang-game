@@ -1,4 +1,4 @@
-/** 서버를 붙이기 전까지 화면에 보이는 예시 기록이다. */
+/** 랭킹(11단계)과 상점(9단계)을 연결하기 전까지 화면에 보이는 예시 값이다. */
 export interface RankingRow { rank: number; name: string; comment: string; score: number }
 
 export const SAMPLE_RANKING: RankingRow[] = [
@@ -14,14 +14,4 @@ export const SAMPLE_RANKING: RankingRow[] = [
   { rank: 10, name: '초록세모', comment: '삼각형이 제일 좋아', score: 301000 },
 ];
 
-/** 예시 목록 밖의 점수는 모두 이 순위로 보인다. */
-export const SAMPLE_MY_RANK = 27;
-
-/** Google 계정으로 들어왔을 때 보이는 예시 기록. */
-export const SAMPLE_ACCOUNT = {
-  nickname: '블록4821',
-  comment: '하트는 못 참지',
-  unlocked: 7,
-  wallet: { coins: 320, hammer: 2, shuffle: 1, plus3: 1 },
-  stages: [[3, 9800], [3, 14200], [2, 15600], [3, 21400], [2, 24300], [3, 43100]].map(([stars, best]) => ({ stars, best })),
-};
+export const SAMPLE_WALLET = { coins: 320, hammer: 2, shuffle: 1, moves: 1 };

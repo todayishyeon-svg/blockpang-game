@@ -15,6 +15,11 @@ export function Button({ look = 'secondary', className, ...rest }: ButtonProps) 
   return <button type="button" className={lookClass(look, className)} {...rest} />;
 }
 
+/** Google 버튼은 모양만 있다. 좁은 자리(bare)에서는 옆의 글이 10단계라고 알린다. */
+export function GoogleButton({ className, bare, children = 'Google 계정에 연결' }: Common & { bare?: boolean }) {
+  return <Button className={`google-button ${className ?? ''}`} disabled>{!bare && <Icon name="person" />}<span>{children}{!bare && <small>10단계에서 연결해요</small>}</span></Button>;
+}
+
 export function LinkButton({ look = 'secondary', className, ...rest }: Common & LinkProps) {
   return <Link className={lookClass(look, className)} {...rest} />;
 }

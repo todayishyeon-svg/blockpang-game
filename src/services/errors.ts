@@ -12,7 +12,7 @@ export interface Notice {
   retryable: boolean;
 }
 
-class TimeoutError extends Error {
+export class TimeoutError extends Error {
   readonly code = 'timeout';
 }
 
@@ -28,20 +28,31 @@ export function withTimeout<T>(work: Promise<T>): Promise<T> {
 const KINDS: Record<string, ErrorKind> = {
   'permission-denied': 'permission-denied', unauthenticated: 'unauthenticated', unavailable: 'unavailable',
   'resource-exhausted': 'resource-exhausted', timeout: 'timeout', 'deadline-exceeded': 'timeout',
+  'auth/network-request-failed': 'unavailable', 'auth/too-many-requests': 'resource-exhausted', 'auth/requires-recent-login': 'unauthenticated',
+  'auth/user-token-expired': 'unauthenticated', 'auth/user-disabled': 'permission-denied',
 };
 
 const LOGIN = '로그인이 풀렸어요. 다시 로그인해 주세요';
 const BUSY = '지금 이용자가 많아요. 기록은 이 기기에 저장했어요';
 const SAVED_HERE = '이 기기에 저장했어요. 연결되면 서버에도 저장할게요';
-const READ_FAILED = '기록을 불러오지 못했어요. 다시 시도해 주세요';
+export const READ_FAILED = '기록을 불러오지 못했어요. 다시 시도해 주세요';
 /** 브라우저 저장소도 막혔을 때. 이 기기에 저장했다고 말할 수 없다. */
 const NOT_SAVED = '기록을 저장하지 못했어요. 창을 닫지 말고 다시 시도해 주세요';
 
+/** 계정을 만들거나 지우는 일. 게임 기록의 저장과 상관없어서 문장이 하나씩이다. */
+const ACCOUNT_FAILED = {
+  start: '시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요',
+  signOut: '로그아웃하지 못했어요. 다시 시도해 주세요',
+  erase: '기록을 다 지우지 못했어요. 다시 시도해 주세요',
+};
+
 /** 오류를 화면 문장으로 바꾼다. 원래 오류 내용은 밖으로 내보내지 않는다. savedHere는 이 기기에 기록이 남아 있는지. */
-export function describeError(error: unknown, action: 'read' | 'save', savedHere = canPersist()): Notice {
+export function describeError(error: unknown, action: 'read' | 'save' | keyof typeof ACCOUNT_FAILED, savedHere = canPersist()): Notice {
   const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
   const kind = KINDS[code.replace(/^firestore\//, '')] ?? 'unknown';
+  if (action === 'start' || action === 'signOut') return { kind, message: ACCOUNT_FAILED[action], retryable: true };
   if (kind === 'permission-denied' || kind === 'unauthenticated') return { kind, message: LOGIN, retryable: false };
+  if (action === 'erase') return { kind, message: ACCOUNT_FAILED.erase, retryable: true };
   if (action === 'read') return { kind, message: kind === 'resource-exhausted' && savedHere ? BUSY : READ_FAILED, retryable: true };
   if (!savedHere) return { kind, message: NOT_SAVED, retryable: true };
   return { kind, message: kind === 'resource-exhausted' ? BUSY : SAVED_HERE, retryable: true };

@@ -20,7 +20,7 @@
 .success-offer { position: relative; padding: 12px 14px 14px 16px; border: 3px solid var(--sky-line); }
 .success-offer p { padding-right: 40px; font-size: 15px; line-height: 22px; }
 .success-offer > button:not(.button) { position: absolute; right: 4px; top: 4px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--ink-soft); }
-.success-offer .button { width: 100%; height: 46px; margin-top: 8px; font-size: 17px; }
+.success-offer .button { width: 100%; height: 52px; margin-top: 8px; font-size: 17px; }
 .success-actions { position: absolute; left: 18px; right: 18px; bottom: 34px; display: flex; gap: 10px; }
 .success-actions .button-tile { width: 68px; height: 62px; padding: 0 0 4px; font-size: 14px; line-height: 18px; }
 .success-actions .button-primary { flex: 1; height: 62px; font-size: 23px; }
@@ -29,10 +29,11 @@
 .fail-title { position: absolute; left: 0; right: 0; top: calc(256px - var(--short) * 0.77); text-align: center; }
 .fail-goals { position: absolute; left: 20px; right: 20px; top: calc(328px - var(--short) * 0.8); padding: 18px 20px 20px; }
 .fail-goals h2 { text-align: center; font-size: 16px; line-height: 24px; color: var(--ink-soft); }
-.fail-goals > div { display: flex; justify-content: center; gap: 36px; margin-top: 10px; }
+.fail-goals > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin-top: 10px; }
 .fail-goals > div > div { display: flex; align-items: center; gap: 10px; }
-.fail-goals img { width: 62px; height: 62px; }
-.fail-goals span { font-size: 34px; line-height: 40px; }
+.fail-goals img, .fail-goals .goal-word { width: 54px; height: 54px; }
+.fail-goals .jua { font-size: 28px; line-height: 36px; }
+.fail-notice { position: absolute; left: 16px; right: 16px; top: 16px; z-index: 5; }
 .fail-actions { position: absolute; left: 20px; right: 20px; bottom: 40px; display: flex; flex-direction: column; gap: 12px; }
 .fail-plus { height: 78px; justify-content: flex-start; gap: 14px; padding: 0 18px 5px 14px; font-size: 24px; text-align: left; }
 .fail-plus img { width: 54px; height: 54px; }
@@ -40,3 +41,4 @@
 .fail-plus small { font: 700 15px/21px var(--font-body); }
 .fail-actions .note { margin: 0 auto 4px; }
 .fail-row { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; }
+.success-help { font-size: 14px; line-height: 20px; }

@@ -1,48 +1,46 @@
-import { useNavigate } from 'react-router';
-import { startAsGuest, startWithGoogle } from '../app/player';
-import { previewState } from '../app/preview';
-import { UI } from '../assets';
-import { Button } from '../components/Button';
-import { Frame } from '../components/Frame';
-import { Icon } from '../components/Icon';
-import { useToast } from '../components/Toast';
+import { useState } from 'react';
+import { Navigate, useSearchParams } from 'react-router';
+import { useAuth } from '../app/hooks';
+import { safeNext } from '../app/progress';
+import { Button, GoogleButton } from '../components/Button';
+import { Cover, Splash } from '../components/Splash';
+import { startAsGuest } from '../services/auth';
+import type { Notice } from '../services/errors';
+import { describeError } from '../services/errors';
 import './StartScreen.css';
 
 /** Google 로그인이 막히는 앱 속 브라우저. */
 const IN_APP = /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp|Line\//i;
 
-/** S1 시작 */
+/** S1 시작. 로그인하면 원래 가려던 주소(?next=)로 간다. */
 export function StartScreen() {
-  const navigate = useNavigate();
-  const { toast, showToast } = useToast(300);
-  const state = previewState();
-  const inApp = state === 'inapp' || IN_APP.test(navigator.userAgent);
+  const { status, notice: slow } = useAuth();
+  const [params] = useSearchParams();
+  const [starting, setStarting] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
-  const start = (sign: () => void, to: string) => {
-    sign();
-    navigate(to, { replace: true });
+  if (status === 'in') return <Navigate to={safeNext(params.get('next'))} replace />;
+  if (status === 'checking') return <Splash failed={slow?.message}><Button look="primary" onClick={() => window.location.reload()}>다시 시도</Button></Splash>;
+
+  const start = async () => {
+    setStarting(true);
+    setNotice(null);
+    try {
+      await startAsGuest();
+    } catch (error) {
+      setNotice(describeError(error, 'start'));
+    }
+    setStarting(false);
   };
 
   return (
-    <Frame clouds={false} className="start">
-      <h1><img className="start-cover" src={UI.cover} alt="블록팡 Block Pang" /></h1>
-      <div className="start-fade" />
-      <div className="start-actions">
-        {state === 'blocked' && <p role="alert" className="alert">브라우저가 로그인 창을 막았어요.<br />팝업을 허용해 주세요</p>}
-        <Button look="primary" className="start-guest" onClick={() => start(startAsGuest, '/home')}>게스트로 시작</Button>
-        {inApp ? (
-          <div className="start-inapp">
-            <p><b>Google로 이어서 하려면</b><br />크롬이나 사파리로 열어 주세요</p>
-            <Button onClick={() => showToast('브라우저로 열었어요')}><Icon name="external" size={20} />브라우저로 열기</Button>
-          </div>
-        ) : (
-          <>
-            <Button className="start-google" onClick={() => start(startWithGoogle, '/link/done')}><Icon name="person" />Google로 계속하기</Button>
-            <p className="note">게스트 기록은 이 브라우저에만 저장돼요</p>
-          </>
-        )}
-      </div>
-      {toast}
-    </Frame>
+    <Cover>
+      {notice && <p role="alert" className="alert">{notice.message}</p>}
+      <Button look="primary" className="start-guest" disabled={starting} onClick={() => void start()}>{starting ? '시작하는 중이에요' : notice ? '다시 시도' : '게스트로 시작'}</Button>
+      {IN_APP.test(navigator.userAgent)
+        ? <p className="start-inapp"><b>Google로 이어서 하려면</b><br />크롬이나 사파리로 열어 주세요</p>
+        : <GoogleButton className="start-google">Google로 계속하기</GoogleButton>}
+      <p className="note">게스트 기록은 이 브라우저에만 저장돼요</p>
+    </Cover>
   );
 }

@@ -1,40 +1,41 @@
-import { useState } from 'react';
-import { useLocation } from 'react-router';
-import type { ItemKind } from '../app/player';
-import { buyItem, usePlayer } from '../app/player';
-import { previewState } from '../app/preview';
+import { useLocation, useNavigate } from 'react-router';
+import { usePreview } from '../app/preview';
 import { ITEMS, UI } from '../assets';
 import { Button } from '../components/Button';
 import { Frame } from '../components/Frame';
-import { CoinAmount, ScreenHeader } from '../components/parts';
+import { CoinAmount, SampleTag, ScreenHeader } from '../components/parts';
+import { StatusCard } from '../components/StatusCard';
 import { useToast } from '../components/Toast';
+import { SAMPLE_WALLET } from '../data/samples';
+import { READ_FAILED } from '../services/errors';
+import type { ItemCount } from '../services/save';
+import { PRICES, noItems } from '../services/saveData';
 import './ShopScreen.css';
 
-const GOODS: { item: ItemKind; name: string; price: number; lines: [string, string] }[] = [
-  { item: 'hammer', name: '망치', price: 100, lines: ['고른 블록 1개를 없애요', '이동 횟수를 쓰지 않아요'] },
-  { item: 'shuffle', name: '섞기', price: 80, lines: ['판 전체를 섞어요', '이동 횟수를 쓰지 않아요'] },
-  { item: 'plus3', name: '이동 +3', price: 150, lines: ['목표를 못 채웠을 때 3번 더', '한 판에 1번 쓸 수 있어요'] },
+const GOODS: { item: keyof ItemCount; name: string; lines: [string, string] }[] = [
+  { item: 'hammer', name: '망치', lines: ['고른 블록 1개를 없애요', '이동 횟수를 쓰지 않아요'] },
+  { item: 'shuffle', name: '섞기', lines: ['판 전체를 섞어요', '이동 횟수를 쓰지 않아요'] },
+  { item: 'moves', name: '이동 +3', lines: ['목표를 못 채웠을 때 3번 더', '한 판에 1번 쓸 수 있어요'] },
 ];
 
-/** S9 상점 */
+/** S9 상점. 구매는 9단계에서 연결하고, 지금은 예시 값을 보여 준다. */
 export function ShopScreen() {
-  const { wallet } = usePlayer();
+  const preview = usePreview();
+  const navigate = useNavigate();
+  const wallet = preview === 'empty' ? { coins: 0, ...noItems() } : SAMPLE_WALLET;
   const from = (useLocation().state as { from?: string } | null)?.from;
   const { toast, showToast } = useToast(44);
-  const [failed, setFailed] = useState(false);
-
-  const buy = (item: ItemKind, name: string, price: number) => {
-    const ok = previewState() !== 'fail' && buyItem(item, price);
-    setFailed(!ok);
-    if (ok) showToast(`${name} 1개를 샀어요`);
-  };
+  const ready = preview !== 'loading' && preview !== 'fail';
 
   return (
     <Frame rays={{ size: 800, top: -200, opacity: 0.35 }}>
-      <ScreenHeader title="상점" backTo={from}><div role="group" aria-label="가진 코인" className="chip"><CoinAmount coins={wallet.coins} /></div></ScreenHeader>
+      <ScreenHeader title="상점" backTo={from}><div role="group" aria-label="가진 코인" className="chip"><CoinAmount coins={wallet.coins} /><SampleTag /></div></ScreenHeader>
       <div className="scroll shop">
-        {failed && <p role="alert" className="alert">구매하지 못했어요. 코인은 그대로예요</p>}
-        {GOODS.map(({ item, name, price, lines }) => {
+        {preview === 'loading' && <StatusCard />}
+        {preview === 'fail' && <StatusCard failed={READ_FAILED}><Button look="primary" onClick={() => navigate('/shop', { replace: true, state: { from } })}>다시 시도</Button></StatusCard>}
+        {preview === 'buyfail' && <p role="alert" className="alert">구매하지 못했어요. 코인은 그대로예요</p>}
+        {ready && GOODS.map(({ item, name, lines }) => {
+          const price = PRICES[item];
           const lack = price - wallet.coins;
           return (
             <section key={item} aria-label={name} className="card shop-item">
@@ -48,7 +49,7 @@ export function ShopScreen() {
               {lack > 0 ? (
                 <button type="button" disabled className="shop-lack jua"><img src={UI.coin} alt="" width={26} height={26} /><span>{price}</span><small>{lack}코인 모자라요</small></button>
               ) : (
-                <Button look="primary" aria-label={`${name}, ${price}코인에 사기`} onClick={() => buy(item, name, price)}><img src={UI.coin} alt="" width={26} height={26} /><span>{price}</span><span>사기</span></Button>
+                <Button look="primary" aria-label={`${name}, ${price}코인에 사기`} onClick={() => showToast('구매는 9단계에서 연결해요')}><img src={UI.coin} alt="" width={26} height={26} /><span>{price}</span><span>사기</span></Button>
               )}
             </section>
           );

@@ -28,3 +28,13 @@ it.each([
 it.each([null, undefined, '글자', new Error('비밀 내용'), {}])('오류 모양이 달라도 안내한다: %s', (error) => {
   expect(describeError(error, 'read')).toEqual({ kind: 'unknown', message: READ, retryable: true });
 });
+
+it.each([
+  ['auth/network-request-failed', 'start', 'unavailable', '시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요', true],
+  ['auth/user-disabled', 'start', 'permission-denied', '시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요', true],
+  ['auth/internal-error', 'signOut', 'unknown', '로그아웃하지 못했어요. 다시 시도해 주세요', true],
+  ['unavailable', 'erase', 'unavailable', '기록을 다 지우지 못했어요. 다시 시도해 주세요', true],
+  ['auth/requires-recent-login', 'erase', 'unauthenticated', LOGIN, false],
+] as const)('계정 오류: %s, %s', (code, action, kind, message, retryable) => {
+  expect(describeError(Object.assign(new Error('비밀 내용'), { code }), action)).toEqual({ kind, message, retryable });
+});

@@ -11,11 +11,11 @@ export function Title({ size, line, stroke, className = '', children }: { size: 
   return <h1 className={`title ${className}`} style={{ fontSize: size, lineHeight: `${line}px`, WebkitTextStrokeWidth: stroke }}>{children}</h1>;
 }
 
-export function ScreenHeader({ title, backTo = '/home', children }: { title: string; backTo?: string; children?: ReactNode }) {
+export function ScreenHeader({ title, backTo = '/', children }: { title: string; backTo?: string; children?: ReactNode }) {
   const navigate = useNavigate();
   return (
     <header className="screen-header">
-      <IconButton icon="back" aria-label={backTo === '/home' ? '홈으로' : '돌아가기'} onClick={() => navigate(backTo)} />
+      <IconButton icon="back" aria-label={backTo === '/' ? '홈으로' : '돌아가기'} onClick={() => navigate(backTo)} />
       <Title size={31} line={38} stroke={5}>{title}</Title>
       {children}
     </header>

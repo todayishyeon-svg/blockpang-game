@@ -1,26 +1,32 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { continueRun, getPlayer, saveRun, usePlayer } from '../app/player';
-import { BLOCKS, BLOCK_NAMES, ITEMS, UI } from '../assets';
+import { useStage } from '../app/hooks';
+import { continueRun, dropRun, readRun } from '../app/run';
+import { ITEMS, UI } from '../assets';
 import { Button } from '../components/Button';
 import { Frame } from '../components/Frame';
 import { Icon } from '../components/Icon';
 import { Title } from '../components/parts';
+import { SaveNotice } from '../components/SaveNotice';
+import { GoalBlocks, goalItems } from './goals';
+import './HomeScreen.css';
 import './ResultScreens.css';
 
 /** S6 실패 */
 export function FailScreen() {
-  const { wallet } = usePlayer();
+  const { uid, stageId, save } = useStage();
   // 버튼을 누르면 저장된 판이 먼저 바뀐다. 화면을 떠날 때까지는 들어올 때의 판을 보여 준다.
-  const [run] = useState(() => getPlayer().run);
+  const [game] = useState(() => readRun(uid)?.game);
   const navigate = useNavigate();
-  if (!run) return <Navigate to="/home" replace />;
+  if (game?.status !== 'lost' || game.stage.id !== stageId) return <Navigate to="/" replace />;
 
+  const owned = save.bought.moves - save.used.moves;
+  const play = `/play/${stageId}`;
   const keepPlaying = () => {
-    if (continueRun()) navigate(`/game/${run.stage}`, { replace: true });
+    if (continueRun(uid)) navigate(play, { replace: true });
   };
   const leave = (to: string) => {
-    saveRun(null);
+    dropRun(uid);
     navigate(to, { replace: true });
   };
 
@@ -30,26 +36,23 @@ export function FailScreen() {
       <Title className="fail-title" size={38} line={48} stroke={9}>아깝다, 조금만 더!</Title>
       <section aria-label="남은 목표" className="card fail-goals">
         <h2>남은 목표</h2>
-        <div>
-          {run.goals.filter((g) => g.count > 0).map(({ color, count }) => (
-            <div key={color}><img src={BLOCKS[color]} alt={BLOCK_NAMES[color]} /><span className="jua">{count}개</span></div>
-          ))}
-        </div>
+        <div><GoalBlocks items={goalItems(game.stage, game)} /></div>
       </section>
+      <SaveNotice className="fail-notice" />
       <div className="fail-actions">
-        {!run.continued && (wallet.plus3 > 0 ? (
+        {!game.movesAdded && (owned > 0 ? (
           <Button look="primary" className="fail-plus" onClick={keepPlaying}>
-            <img src={ITEMS.plus3} alt="" /><span>이동 3번 더 하기<small>이동 +3 아이템 {wallet.plus3}개 있음</small></span>
+            <img src={ITEMS.moves} alt="" /><span>이동 3번 더 하기<small>이동 +3 아이템 {owned}개 있음</small></span>
           </Button>
         ) : (
-          <Button look="primary" className="fail-plus" onClick={() => navigate('/shop', { state: { from: '/fail' } })}>
-            <img src={ITEMS.plus3} alt="" /><span>상점에서 이동 +3 사기<small>가진 아이템이 없어요</small></span>
+          <Button look="primary" className="fail-plus" onClick={() => navigate('/shop', { state: { from: `/fail/${stageId}` } })}>
+            <img src={ITEMS.moves} alt="" /><span>상점에서 이동 +3 사기<small>가진 아이템이 없어요</small></span>
           </Button>
         ))}
-        <p className="note">{run.continued ? '이동 +3은 이번 판에 이미 썼어요' : '이동 +3은 한 판에 1번만 쓸 수 있어요'}</p>
+        <p className="note">{game.movesAdded ? '이동 +3은 이번 판에 이미 썼어요' : '이동 +3은 한 판에 1번만 쓸 수 있어요'}</p>
         <div className="fail-row">
-          <Button onClick={() => leave(`/game/${run.stage}`)}>처음부터 다시 하기</Button>
-          <Button onClick={() => leave('/home')}><Icon name="home" />홈</Button>
+          <Button onClick={() => leave(play)}>처음부터 다시 하기</Button>
+          <Button onClick={() => leave('/')}><Icon name="home" />홈</Button>
         </div>
       </div>
     </Frame>

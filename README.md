@@ -50,18 +50,19 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 
 ## 지금 되는 것
 
-디자인의 모든 화면이 예시 데이터로 움직여요. Google 로그인, 계정 합치기, 랭킹은 흉내예요. 게임판은 임시로 React가 그리고, 개발 3단계에서 Phaser로 바꿔요. Firestore 보안 규칙은 준비됐지만 화면과는 아직 연결하지 않았어요.
+게스트로 시작해서 홈, 목표, 성공, 실패, 설정 화면이 실제 로그인과 세이브로 움직여요. 게임판(S4)은 임시 화면이에요. 개발 서버에서만 보이는 버튼이 규칙 엔진으로 대신 두어 줘서 앞뒤 화면을 확인할 수 있어요. 상점과 랭킹은 예시 값이고, Google 연결은 아직 모양만 있어요.
 
 ## 구조
 
-- `src/app/router.tsx`: 모든 주소와 문지기(loader). 저장값을 바꾸고 화면을 옮겨도 엉뚱한 곳으로 가지 않도록 검사는 loader에서만 해요.
+- `src/app/router.tsx`: 모든 주소. 게임 화면은 시작할 때 내려받아요.
+- `src/app/gates.tsx`: 문지기. 로그인 확인, 세이브 불러오기, 스테이지 번호 검사를 차례대로 하고, 준비된 값만 안쪽 화면에 넘겨요.
 - `src/app/env.ts`: 환경 변수를 읽는 유일한 곳이에요.
-- `src/app/player.ts`: 계정, 기록, 코인, 하던 판을 담는 저장소. 화면은 `usePlayer()`로 읽어요.
+- `src/app/run.ts`: 한 판의 시작, 이어하기, 끝내기. 결과를 세이브에 반영해요.
+- `src/services/auth.ts`: 게스트 시작, 로그아웃, 계정 삭제. 로그인 상태를 `subscribeAuth`로 알려요.
+- `src/services/erase.ts`: 기록 삭제. 랭킹, 세이브, 이 기기의 값, 계정 순서로 지워요.
 - `src/game/rules/index.ts`: PRD 게임 규칙의 공개 함수예요. 받은 상태는 바꾸지 않고, 새 상태와 애니메이션용 단계별 기록을 돌려줘요. 난수 상태도 게임 상태 안에 있어서 같은 시드와 같은 행동이면 결과가 같아요.
-- `src/data/stages.json`: 실제 스테이지 10개. `src/data/stages.ts`가 형식을 검사해서 읽어요. 지금 화면은 디자인 예시인 `sampleStages.json`을 써요.
-- `src/game/rules/board.ts`: 지금 화면이 쓰는 임시 규칙이에요. 3단계에서 Phaser 판을 붙일 때 위의 규칙으로 바꿔요.
-- `src/game/session.ts`: 한 판의 진행. 저장은 콜백으로만 알려요.
-- `src/services/save.ts`: 세이브 저장. `loadSave(uid)`, `finishRun(result)`, `flush()`를 쓰고 `subscribeSave`로 바뀐 값을 들어요. 이 기기에 먼저 저장하고, 서버에는 트랜잭션으로 합쳐서 써요. 화면과는 아직 연결하지 않았어요.
+- `src/data/stages.json`: 실제 스테이지 10개. `src/data/stages.ts`가 형식을 검사해서 읽어요.
+- `src/services/save.ts`: 세이브 저장. `loadSave(uid)`, `finishRun(result)`, `flush()`를 쓰고 `subscribeSave`로 바뀐 값을 들어요. 이 기기에 먼저 저장하고, 서버에는 트랜잭션으로 합쳐서 써요.
 - `src/services/saveData.ts`: 세이브 형식, 코인 계산, 합치기. 순수 함수만 있어요.
 - `src/services/local.ts`: localStorage를 쓰는 유일한 곳. 막히면 메모리로 대신해요.
 - `src/services/errors.ts`: 오류 코드를 화면 문장으로 바꾸고, 8초까지만 기다려요.
@@ -70,4 +71,4 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 - `tools/seed`: 예시 랭킹. 에뮬레이터 주소가 아니면 바로 멈춰요.
 - `src/components/Frame.tsx`: 375×812 디자인을 화면에 맞추는 틀. 모자란 높이를 CSS 변수 `--short`로 줘요.
 
-서버가 없어 생기지 않는 상태는 개발 서버에서 주소로 볼 수 있어요: `/?state=blocked|inapp`, `/home?state=saving|busy|auth|read`, `/ranking?state=empty`, `/shop?state=fail`
+서버가 없어 생기지 않는 상태는 개발 서버에서 주소로 볼 수 있어요: `/ranking?state=loading|empty|fail`, `/shop?state=loading|empty|fail|buyfail`

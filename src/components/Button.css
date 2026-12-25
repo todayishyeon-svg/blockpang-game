@@ -9,6 +9,10 @@
 }
 .button-primary.small { height: 50px; padding: 0 16px 4px; font-size: 19px; box-shadow: inset 0 -4px 0 var(--gold-shade); }
 .button-danger { border-color: var(--danger-line); background: var(--danger); color: var(--white); box-shadow: inset 0 -5px 0 var(--danger-shade), 0 6px 14px var(--shadow-18); }
+.button:disabled { cursor: not-allowed; }
+.google-button { background: var(--disabled); color: var(--disabled-ink); border-color: var(--grape-line); box-shadow: none; }
+.google-button span { display: flex; flex-direction: column; align-items: center; line-height: 24px; }
+.google-button small { font: 700 14px/18px var(--font-body); }
 .button-text {
   height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--danger);
   font: 700 16px/1.5 var(--font-body); text-decoration: underline; text-underline-offset: 4px;

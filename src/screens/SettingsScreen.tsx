@@ -1,48 +1,74 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import type { SettingKey } from '../app/player';
-import { eraseRecords, setNickname, setSetting, signOut, usePlayer } from '../app/player';
+import { useGame, useSave } from '../app/hooks';
 import { UI } from '../assets';
-import { Button } from '../components/Button';
+import { Button, GoogleButton } from '../components/Button';
 import { Dialog } from '../components/Dialog';
 import { Frame } from '../components/Frame';
 import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/parts';
+import { SaveNotice } from '../components/SaveNotice';
 import { useToast } from '../components/Toast';
+import { leave } from '../services/auth';
+import { eraseRecords } from '../services/erase';
+import type { Notice } from '../services/errors';
+import { describeError } from '../services/errors';
+import type { Settings } from '../services/local';
+import { localSettings } from '../services/local';
+import { refreshSave, renameSave } from '../services/save';
+import { isNickname } from '../services/saveData';
 import './SettingsScreen.css';
 
-const SWITCHES: [SettingKey, string][] = [['bgm', '배경음'], ['sfx', '효과음'], ['vibration', '진동']];
+const SWITCHES: [keyof Settings, string][] = [['bgm', '배경음'], ['sfx', '효과음'], ['vibration', '진동']];
 const NICKNAME_MIN = 2;
 const NICKNAME_MAX = 10;
 
 /** S8 설정 */
 export function SettingsScreen() {
-  const { account, nickname, settings } = usePlayer();
-  const navigate = useNavigate();
+  const { uid, guest, save } = useGame();
+  const { syncing } = useSave();
   const { toast, showToast } = useToast();
-  const [name, setName] = useState(nickname);
+  const [settings, setSettings] = useState(() => localSettings.read() ?? { bgm: true, sfx: true, vibration: true });
+  /** 고치기 전에는 null. 저장이 실패해도 적은 글은 남는다. */
+  const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [asking, setAsking] = useState<'erase' | 'signOut' | null>(null);
-  const guest = account === 'guest';
-  const close = () => setAsking(null);
+  const [working, setWorking] = useState(false);
+  const [failed, setFailed] = useState<Notice | null>(null);
+  const name = draft ?? save.nickname;
 
-  const saveName = (e: FormEvent) => {
+  const toggle = (key: keyof Settings) => {
+    const next = { ...settings, [key]: !settings[key] };
+    localSettings.write(next);
+    setSettings(next);
+  };
+  const saveName = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
-    setInvalid(trimmed.length < NICKNAME_MIN);
-    if (trimmed.length < NICKNAME_MIN) return;
-    setNickname(trimmed);
-    showToast('닉네임을 저장했어요');
+    setInvalid(!isNickname(trimmed));
+    if (!isNickname(trimmed)) return;
+    const { pending } = await renameSave(trimmed);
+    if (!pending) showToast('닉네임을 저장했어요');
   };
-  const leave = () => {
-    signOut();
-    navigate('/', { replace: true });
+  const close = () => {
+    setAsking(null);
+    // 서버의 세이브까지 지운 뒤에 실패했으면 새 기록으로 다시 시작한다.
+    if (asking === 'erase' && failed) void refreshSave();
+    setFailed(null);
   };
-  const erase = () => {
-    eraseRecords();
-    navigate('/ranking', { replace: true, state: { erased: true } });
+  /** 성공하면 로그아웃되면서 문지기가 시작 화면으로 보낸다. */
+  const run = async (action: 'erase' | 'signOut') => {
+    setWorking(true);
+    setFailed(null);
+    try {
+      await (action === 'erase' ? eraseRecords(uid) : leave());
+    } catch (error) {
+      setAsking(action);
+      setFailed(describeError(error, action));
+    }
+    setWorking(false);
   };
+  const failure = failed && <p role="alert" className="alert dialog-alert">{failed.message}</p>;
 
   return (
     <Frame rays={{ size: 800, top: -200, opacity: 0.35 }}>
@@ -52,57 +78,68 @@ export function SettingsScreen() {
           {SWITCHES.map(([key, label]) => (
             <div key={key} className="settings-row">
               <span id={`setting-${key}`}>{label}</span>
-              <button type="button" role="switch" className="switch" aria-checked={settings[key]} aria-labelledby={`setting-${key}`} onClick={() => setSetting(key, !settings[key])}><i /></button>
+              <button type="button" role="switch" className="switch" aria-checked={settings[key]} aria-labelledby={`setting-${key}`} onClick={() => toggle(key)}><i /></button>
             </div>
           ))}
         </section>
 
-        <form className="card settings-name" onSubmit={saveName}>
+        <form className="card settings-name" onSubmit={(e) => void saveName(e)}>
           <label htmlFor="nickname">닉네임</label>
           <div>
             <input
               id="nickname" type="text" className="field" maxLength={NICKNAME_MAX} autoComplete="off" aria-describedby="nickname-help" aria-invalid={invalid}
-              value={name} onChange={(e) => { setName(e.target.value.slice(0, NICKNAME_MAX)); setInvalid(false); }}
+              value={name} onChange={(e) => { setDraft(e.target.value.slice(0, NICKNAME_MAX)); setInvalid(false); }}
             />
-            <button type="submit" className="button button-primary small press">저장</button>
+            <button type="submit" disabled={syncing} className="button button-primary small press">{syncing ? '저장 중' : '저장'}</button>
           </div>
           <p id="nickname-help" aria-live="polite" className={invalid ? 'invalid' : 'soft'}>{NICKNAME_MIN}~{NICKNAME_MAX}자로 적어 주세요</p>
         </form>
 
+        <SaveNotice />
+
         <section aria-label="계정" className="card settings-list">
           {guest ? (
             <div className="settings-row tall">
-              <span>계정 연결<small className="soft">기록이 이 브라우저에만 있어요</small></span>
-              <Button look="primary" className="small" onClick={() => navigate('/link')}>연결하기</Button>
+              <span>계정 연결<small className="soft">10단계에서 연결해요</small></span>
+              <GoogleButton bare>연결하기</GoogleButton>
             </div>
           ) : (
             <div className="settings-row"><span>Google 계정</span><span className="linked-tag">연결됨</span></div>
           )}
-          <button type="button" className="settings-row" onClick={() => (guest ? setAsking('signOut') : leave())}>로그아웃<Icon name="next" size={20} /></button>
+          <button type="button" className="settings-row" disabled={working} onClick={() => (guest ? setAsking('signOut') : void run('signOut'))}>로그아웃<Icon name="next" size={20} /></button>
         </section>
 
         <section aria-label="기타" className="card settings-list">
-          <div className="settings-row"><span>문의</span><span className="soft settings-value">[문의 주소]</span></div>
+          <div className="settings-row"><span>문의</span><span className="soft settings-value">준비하고 있어요</span></div>
           <button type="button" className="settings-row danger" onClick={() => setAsking('erase')}>기록 삭제<Icon name="next" size={20} /></button>
         </section>
       </div>
 
       {asking === 'erase' && (
-        <Dialog label="기록 삭제 확인" onClose={close}>
+        <Dialog label="기록 삭제 확인" onClose={working ? undefined : close}>
           <h2>내 기록을 모두 지울까요?</h2>
-          <p className="erase-text">총점, 별, 코인, 아이템이 사라져요.<br />지운 기록은 되돌릴 수 없어요.</p>
-          <div className="erase-actions"><Button onClick={close}>취소</Button><Button look="danger" onClick={erase}>기록 삭제</Button></div>
+          <p className="erase-text">총점, 별, 코인, 아이템과 계정이 사라져요.<br />지운 기록은 되돌릴 수 없어요.</p>
+          {failure}
+          <div className="erase-actions">
+            <Button disabled={working} onClick={close}>취소</Button>
+            <Button look="danger" disabled={working} onClick={() => void run('erase')}>{working ? '지우는 중' : failed ? '다시 시도' : '기록 삭제'}</Button>
+          </div>
         </Dialog>
       )}
       {asking === 'signOut' && (
-        <Dialog label="게스트 로그아웃 경고" onClose={close}>
+        <Dialog label={guest ? '게스트 로그아웃 경고' : '로그아웃'} onClose={working ? undefined : close}>
           <div className="dialog-picture signout-face"><img src={UI.sad} alt="" width={86} height={86} /></div>
-          <h2 className="signout-title">로그아웃하면<br />기록을 잃어요</h2>
-          <p className="signout-text">게스트 기록은 이 브라우저에만 있어요.<br />계정을 연결하면 그대로 지킬 수 있어요.</p>
+          {guest ? (
+            <>
+              <h2 className="signout-title">로그아웃하면<br />기록을 잃어요</h2>
+              <p className="signout-text">게스트 기록은 이 브라우저에만 있어요.<br />계정을 연결하면 그대로 지킬 수 있어요.</p>
+            </>
+          ) : <h2 className="signout-title">로그아웃할까요?</h2>}
+          {failure}
           <div className="dialog-actions">
-            <Button look="primary" onClick={() => navigate('/link')}>계정 연결하기</Button>
-            <Button onClick={close}>취소</Button>
-            <Button look="text" onClick={leave}>기록을 버리고 로그아웃</Button>
+            {guest && <GoogleButton>계정 연결하기</GoogleButton>}
+            <Button look="primary" disabled={working} onClick={close}>취소</Button>
+            <Button look="text" disabled={working} onClick={() => void run('signOut')}>{failed ? '다시 시도' : guest ? '기록을 버리고 로그아웃' : '로그아웃'}</Button>
           </div>
         </Dialog>
       )}

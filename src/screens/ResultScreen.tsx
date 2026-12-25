@@ -1,29 +1,38 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
-import { hideLinkOffer, linkAccount, setComment, usePlayer } from '../app/player';
+import { Navigate, useLocation, useNavigate } from 'react-router';
+import { useStage } from '../app/hooks';
+import { LAST_STAGE } from '../app/progress';
+import { parseSummary } from '../app/run';
 import { UI } from '../assets';
-import { Button, TileLink } from '../components/Button';
+import { Button, GoogleButton, TileLink } from '../components/Button';
 import { Frame } from '../components/Frame';
 import { Icon } from '../components/Icon';
 import { Title, formatNumber } from '../components/parts';
+import { SaveNotice } from '../components/SaveNotice';
 import { useToast } from '../components/Toast';
-import { LAST_STAGE } from '../game/stages';
+import { localOfferClosed } from '../services/local';
 import './ResultScreens.css';
 
 const COMMENT_MAX = 20;
 
 /** S5 성공 */
-export function SuccessScreen() {
-  const { result, account, hideLinkOffer: offerHidden } = usePlayer();
+export function ResultScreen() {
+  const { uid, guest, stageId } = useStage();
+  const result = parseSummary(useLocation().state, uid, stageId);
+  const [offerClosed, setOfferClosed] = useState(() => localOfferClosed(uid).read() === true);
   const navigate = useNavigate();
   const { toast, showToast } = useToast(110);
   const [comment, setText] = useState('');
-  if (!result) return <Navigate to="/home" replace />;
+  if (!result) return <Navigate to="/" replace />;
 
   const { stage, score, stars, isBest, coins, newStars } = result;
-  const offerLink = stars === 3 && account === 'guest' && !offerHidden;
+  const offerLink = stars === 3 && guest && !offerClosed;
   const last = stage === LAST_STAGE;
 
+  const closeOffer = () => {
+    localOfferClosed(uid).write(true);
+    setOfferClosed(true);
+  };
   const share = async () => {
     const url = window.location.origin;
     const text = `블록팡 스테이지 ${stage}에서 ${formatNumber(score)}점!`;
@@ -59,23 +68,25 @@ export function SuccessScreen() {
           <div className="success-coins"><img src={UI.coin} alt="코인" width={34} height={34} /><b className="jua">+{coins}</b><span>{newStars ? `새 별 ${newStars}개와 성공 보너스` : '성공 보너스'}</span></div>
           <label htmlFor="comment"><strong>한 줄 소감 (선택)</strong><span className="soft">{comment.length}/{COMMENT_MAX}</span></label>
           <input
-            id="comment" type="text" className="field" maxLength={COMMENT_MAX} autoComplete="off" placeholder="랭킹에 함께 보여요"
-            value={comment} onChange={(e) => setText(e.target.value.slice(0, COMMENT_MAX))} onBlur={() => comment.trim() && setComment(comment.trim())}
+            id="comment" type="text" className="field" maxLength={COMMENT_MAX} autoComplete="off" placeholder="랭킹에 함께 보여요" aria-describedby="comment-help"
+            value={comment} onChange={(e) => setText(e.target.value.slice(0, COMMENT_MAX))}
           />
+          <p id="comment-help" className="soft success-help">소감 저장은 11단계에서 연결해요</p>
         </section>
+        <SaveNotice />
         {offerLink && (
           <section aria-label="계정 연결 권유" className="card success-offer">
             <p><b>별 3개 기록, 지키고 싶다면</b><br />지금은 이 브라우저에만 있어요</p>
-            <button type="button" aria-label="다시 보지 않기" onClick={hideLinkOffer}><Icon name="close" size={24} /></button>
-            <Button onClick={() => { linkAccount(); navigate('/link/done'); }}><Icon name="person" />Google 계정에 연결</Button>
+            <button type="button" aria-label="다시 보지 않기" onClick={closeOffer}><Icon name="close" size={24} /></button>
+            <GoogleButton />
           </section>
         )}
       </div>
 
       <div className="success-actions">
-        <TileLink icon="home" to="/home">홈</TileLink>
+        <TileLink icon="home" to="/">홈</TileLink>
         <Button className="button-tile" onClick={() => void share()}><Icon name="share" />공유</Button>
-        <Button look="primary" onClick={() => navigate(`/home?goal=${last ? stage : stage + 1}`)}>{last ? '다시 도전하기' : '다음 스테이지'}</Button>
+        <Button look="primary" onClick={() => navigate(`/stage/${last ? stage : stage + 1}`)}>{last ? '다시 도전하기' : '다음 스테이지'}</Button>
       </div>
       {toast}
     </Frame>
