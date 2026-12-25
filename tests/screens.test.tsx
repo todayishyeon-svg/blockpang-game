@@ -437,6 +437,17 @@ describe('기록 삭제', () => {
     expect(Object.keys(localStorage)).toEqual(['blockpang:v2:other:save']);
   });
 
+  it('지우는 동안 Tab을 눌러도 초점이 창 밖으로 나가지 않는다', async () => {
+    await open('/settings');
+    server.hang = true;
+    await remove();
+    expect(dialog().getByRole<HTMLButtonElement>('button', { name: '지우는 중' }).disabled).toBe(true);
+    for (const keys of ['{Tab}', '{Shift>}{Tab}{/Shift}']) {
+      await user.keyboard(keys);
+      expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    }
+  });
+
   it.each([
     ['get rankings/me', [], true], ['delete rankings/me', [], true], ['delete saves/me', ['rankings/me'], true], ['account', ['rankings/me', 'saves/me'], false],
   ])('%s에서 실패하면 안내하고 다시 시도한다', async (step, done, keepsLocal) => {

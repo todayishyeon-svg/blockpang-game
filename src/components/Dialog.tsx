@@ -23,10 +23,20 @@ export function Dialog({ label, onClose, sheet = false, children }: DialogProps)
     };
   }, []);
 
+  // 누른 버튼이 꺼지면 초점이 창 밖으로 사라진다. 창으로 되돌린다.
+  useEffect(() => {
+    const now = document.activeElement;
+    if (now === document.body || (box.current?.contains(now) && now?.matches(':disabled'))) box.current?.focus({ preventScroll: true });
+  });
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') onClose?.();
     if (e.key !== 'Tab' || !box.current) return;
     const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    if (items.length === 0) {
+      e.preventDefault();
+      return;
+    }
     const edge = e.shiftKey ? items[0] : items.at(-1);
     const atStart = e.shiftKey && document.activeElement === box.current;
     if (!atStart && document.activeElement !== edge) return;

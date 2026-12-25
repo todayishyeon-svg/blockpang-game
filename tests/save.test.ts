@@ -330,6 +330,26 @@ it('stop 뒤에 늦게 온 결과가 지운 기록을 되살리지 않는다', a
   expect(app.storage.data.size).toBe(0);
 });
 
+it('기록을 지우기 전에 보낸 저장은, 지우기에 실패한 뒤에 도착해도 세이브를 되살리지 않는다', async () => {
+  const app = await open();
+  await app.loadSave('me').synced;
+  let release = () => {};
+  server.gate = new Promise((resolve) => { release = resolve; });
+  void app.renameSave('늦은이름');
+  app.holdSave(true);
+  server.docs.clear();
+  app.storage.data.clear();
+  app.holdSave(false);
+  expect(app.getSaveState().syncing).toBe(false);
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect([server.docs.size, app.storage.data.size]).toEqual([0, 0]);
+  // 그만두면 새 기록으로 다시 시작할 수 있다
+  server.gate = null;
+  expect(await app.refreshSave()).toMatchObject({ pending: false, notice: null });
+  expect(stored().replayClears).toBe(0);
+});
+
 it('이 기기에 기록이 없으면 사용량을 넘겨도 저장했다고 말하지 않는다', async () => {
   const app = await open();
   server.error = 'resource-exhausted';

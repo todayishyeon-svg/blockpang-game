@@ -25,14 +25,14 @@ npm run seed              # 켜져 있는 에뮬레이터에 예시 랭킹 10개
 
 `dev:all`은 `dev`, `emulators`와 함께 켤 수 없어요. 끌 때는 Ctrl+C를 **한 번만** 누르고 `Export complete`가 나올 때까지 기다리세요. 데이터가 `.emulator-data`에 남아 다음에 다시 불러와요. 창을 바로 닫으면 저장되지 않아요. 처음부터 다시 하려면 에뮬레이터를 끄고 이 폴더를 지우세요.
 
-지금은 화면이 Firebase를 부르지 않아서 에뮬레이터 없이도 모든 화면을 볼 수 있어요.
+게스트 로그인과 기록 저장에 에뮬레이터가 필요해요. `npm run dev`만 켜면 시작 화면에서 더 나아갈 수 없어요.
 
 ## 검사
 
 ```bash
 npm test                                      # 에뮬레이터가 필요 없는 모든 테스트
 npm run test:rules                            # 보안 규칙과 서버 저장 테스트. 전용 에뮬레이터를 다른 포트(8180)에 따로 켰다가 꺼요
-npx vitest run tests/board.test.ts            # 파일 하나
+npx vitest run tests/save.test.ts             # 파일 하나
 npx vitest run -t "망치는 고른 블록만"          # 이름으로 하나
 npm run lint
 npm run typecheck

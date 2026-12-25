@@ -47,9 +47,10 @@ function combine(local: LocalSave, server: Save): Save {
 /** 서버의 세이브를 읽어 합친 뒤 달라진 것이 있을 때만 쓴다. 저장된 값을 돌려준다. */
 function writeServer(owner: string, fresh: Save): Promise<Save> {
   const ref = doc(db, 'saves', owner);
+  const sentAt = epoch;
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
-    if (held) throw new Error('기록을 지우는 중이에요');
+    if (held || sentAt !== epoch) throw new Error('기록을 지우는 중이에요');
     const server = snapshot.exists() ? parseSave(snapshot.data()) : null;
     // 모르는 형식(새 버전 앱이 쓴 값 등)은 덮어쓰지 않는다.
     if (snapshot.exists() && !server) throw new Error('서버 세이브의 형식이 달라요');
@@ -63,16 +64,24 @@ function writeServer(owner: string, fresh: Save): Promise<Save> {
 
 /** 기록을 지우는 중. 보내던 저장이 지운 세이브를 다시 만들지 않게 한다. */
 let held = false;
-export const holdSave = (hold: boolean) => { held = hold; };
+/** 지우기를 시작할 때마다 늘어난다. 그 전에 보낸 저장은 언제 도착해도 버린다. */
+let epoch = 0;
+export function holdSave(hold: boolean) {
+  held = hold;
+  if (!hold) return;
+  epoch++;
+  active = null;
+  if (uid !== null) publish(uid, { syncing: false });
+}
 
 let started = 0;
 let applied = 0;
 let active: { owner: string; sent: string; done: Promise<SaveState> } | null = null;
 
 /** 서버에 저장된 값을 이 기기에 반영한다. 그사이 새로 깬 판이 있으면 미전송 표시가 남는다. */
-function applyServer(owner: string, order: number, server: Save) {
+function applyServer(owner: string, order: number, sentAt: number, server: Save) {
   // 로그아웃하거나 계정을 바꾼 뒤에 온 결과로 지운 기록을 되살리지 않는다. 보내지 못한 표시는 남아서 다음에 다시 보낸다.
-  if (owner !== uid || held) return;
+  if (owner !== uid || held || sentAt !== epoch) return;
   // 8초를 넘긴 옛 요청이 더 새 요청보다 늦게 도착했다. 새 결과에 이미 들어 있다.
   if (order < applied) return;
   applied = order;
@@ -90,8 +99,9 @@ function sync(owner: string, action: 'read' | 'save'): Promise<SaveState> {
   publish(owner, { syncing: true });
   if (active?.owner === owner && active.sent === sent) return active.done;
   const order = ++started;
+  const sentAt = epoch;
   // 시간 초과 뒤에 늦게 성공해도 반영되도록 기다리는 것과 반영하는 것을 나눈다.
-  const work = writeServer(owner, newSave()).then((server) => applyServer(owner, order, server));
+  const work = writeServer(owner, newSave()).then((server) => applyServer(owner, order, sentAt, server));
   const finish = (error?: unknown) => {
     if (active !== current) return state;
     active = null;

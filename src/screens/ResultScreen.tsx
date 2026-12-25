@@ -84,9 +84,9 @@ export function ResultScreen() {
       </div>
 
       <div className="success-actions">
-        <TileLink icon="home" to="/">홈</TileLink>
+        <TileLink icon="home" to="/" replace>홈</TileLink>
         <Button className="button-tile" onClick={() => void share()}><Icon name="share" />공유</Button>
-        <Button look="primary" onClick={() => navigate(`/stage/${last ? stage : stage + 1}`)}>{last ? '다시 도전하기' : '다음 스테이지'}</Button>
+        <Button look="primary" onClick={() => navigate(`/stage/${last ? stage : stage + 1}`, { replace: true })}>{last ? '다시 도전하기' : '다음 스테이지'}</Button>
       </div>
       {toast}
     </Frame>

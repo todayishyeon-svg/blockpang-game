@@ -54,7 +54,7 @@ export function HomeScreen() {
 
   return (
     <Frame rays={{ size: 900, top: -20, opacity: 0.4 }}>
-      <h1 className="home-logo"><img src={UI.logo} alt="Block Pang 블록 팡" /></h1>
+      <h1 className="home-logo" style={{ width: 150 - 18 * Math.max(0, coins.length - 3) }}><img src={UI.logo} alt="Block Pang 블록 팡" /></h1>
       <Link className="chip press home-me" to="/settings" aria-label={guest ? '게스트, 설정 열기' : '내 정보와 설정'}>{guest ? '게스트' : save.nickname}</Link>
       <Link className="chip press home-coins" to="/shop" aria-label={`상점, 가진 코인 ${coins}개`}><CoinAmount coins={coinsOf(save)} size={30} /></Link>
       <div className="home-stats">
