@@ -60,8 +60,10 @@ service cloud.firestore {
       return 200 + 50 * stars(d.stages) + 10 * d.replayClears
         - 100 * d.bought.hammer - 80 * d.bought.shuffle - 150 * d.bought.moves;
     }
+    // 공백, 보이지 않는 글자, 한글 채움 문자(U+3164)만으로 된 이름은 막는다.
     function validName(n) {
-      return n is string && n.size() >= 2 && n.size() <= 10;
+      return n is string && n.size() >= 2 && n.size() <= 10
+        && n.matches('(?s).*[^\\s\\p{Z}\\p{C}\\x{3164}].*');
     }
     function validSave(d) {
       // 별이 하나라도 소수면 코인도 소수가 된다.
@@ -103,6 +105,7 @@ service cloud.firestore {
       allow delete: if isOwner(uid) && (resource == null || resource.data.hidden == false);
     }
 
+    // 내가 아니고 랭킹에 있는 사람만 신고할 수 있다.
     match /reports/{id} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['from', 'target', 'reason', 'createdAt'])
@@ -110,7 +113,9 @@ service cloud.firestore {
         && request.resource.data.target is string
         && request.resource.data.reason in ['abuse', 'privacy', 'spam', 'other']
         && id == request.auth.uid + '_' + request.resource.data.target
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.target != request.auth.uid
+        && exists(/databases/$(db)/documents/rankings/$(request.resource.data.target));
     }
   }
 }

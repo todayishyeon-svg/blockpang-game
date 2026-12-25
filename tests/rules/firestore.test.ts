@@ -76,7 +76,7 @@ describe('허용: 세이브', () => {
     }));
   });
 
-  it.each(['가나', '가'.repeat(10)])('닉네임 2자와 10자: %s', async (nickname) => {
+  it.each(['가나', '가'.repeat(10), '가 나', ' a', '😀😀', '1!'])('쓸 수 있는 닉네임: %s', async (nickname) => {
     await assertSucceeds(setDoc(doc(guest('me'), 'saves/me'), save({ nickname })));
   });
 
@@ -135,6 +135,7 @@ describe('허용: 랭킹과 신고', () => {
   });
 
   it.each(['abuse', 'privacy', 'spam', 'other'])('신고한다: %s', async (reason) => {
+    await given('rankings/other', ranking());
     await assertSucceeds(setDoc(doc(guest('me'), 'reports/me_other'), report({ reason })));
   });
 });
@@ -202,6 +203,7 @@ describe('거부: 잘못된 세이브', () => {
     ['빠진 필드', { version: 1, stages: {}, replayClears: 0, bought: items(), used: items(), updatedAt: serverTimestamp() }],
     ['11자 닉네임', save({ nickname: '가'.repeat(11) })],
     ['1자 닉네임', save({ nickname: '가' })],
+    ...['  ', '\n\t', '\u3000\u3000', '\u00a0\u00a0', '\u200b\u200b', '\u3164\u3164'].map((nickname): [string, object] => [`보이지 않는 닉네임 ${JSON.stringify(nickname)}`, save({ nickname })]),
     ['숫자 닉네임', save({ nickname: 12345 })],
     ['10,001번 깬 횟수', save({ replayClears: 10_001 })],
     ['다른 버전', save({ version: 2 })],
@@ -227,6 +229,7 @@ describe('거부: 잘못된 랭킹', () => {
     ['21자 소감', { comment: '가'.repeat(21) }],
     ['글이 아닌 소감', { comment: 1 }],
     ['11자 닉네임', { nickname: '가'.repeat(11) }],
+    ['공백 닉네임', { nickname: '   ' }],
     ['11개 깬 스테이지', { clearedStages: 11 }],
     ['처음부터 숨긴 글', { hidden: true }],
     ['isSample을 true로 쓰기', { isSample: true }],
@@ -267,9 +270,18 @@ describe('거부: 잘못된 랭킹', () => {
 });
 
 describe('거부: 신고와 그 밖의 컬렉션', () => {
+  // 대상이 없어서 거부된 것과 헷갈리지 않게 둘 다 랭킹에 넣어 둔다.
+  beforeEach(async () => {
+    await given('rankings/me', ranking());
+    await given('rankings/other', ranking());
+  });
   it.each<[string, string, object]>([
     ['남의 이름으로 신고', 'other_me', { from: 'other', target: 'me' }],
     ['내 문서 이름에 남의 이름', 'me_other', { from: 'other' }],
+    ['나를 신고', 'me_me', { target: 'me' }],
+    ['랭킹에 없는 사람', 'me_ghost', { target: 'ghost' }],
+    ['빈 대상', 'me_', { target: '' }],
+    ['다른 컬렉션을 가리키는 대상', 'me_other', { target: 'other/x/y' }],
     ['규칙에 맞지 않는 문서 이름', 'free', {}],
     ['정해지지 않은 이유', 'me_other', { reason: 'boring' }],
     ['정해지지 않은 필드', 'me_other', { memo: '글' }],
