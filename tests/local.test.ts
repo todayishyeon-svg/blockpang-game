@@ -38,6 +38,7 @@ it('정해진 이름으로 저장하고 그대로 읽는다', () => {
 it.each<[string, string]>([
   ['JSON이 아님', '{'], ['빈 글자', ''], ['null', 'null'], ['배열', '[]'], ['숫자', '1'], ['빈 객체', '{}'],
   ['세이브가 손상됨', JSON.stringify({ ...record, save: { ...record.save, replayClears: 'x' } })],
+  ['빈 판 번호', JSON.stringify({ ...record, runId: '' })],
   ['표시가 빠짐', JSON.stringify({ ...record, pending: undefined })],
 ])('손상된 값은 모두 무시한다: %s', (_, text) => {
   for (const name of ['u1:session', 'u1:save', 'pendingMerge', 'settings', 'rankings']) storage.data.set(`blockpang:v2:${name}`, text);
@@ -74,6 +75,18 @@ it.each(['broken', 'full'] as const)('저장소를 못 쓰면(%s) 메모리로 �
   expect(local.canPersist()).toBe(true);
   expect(heard).toHaveBeenCalledTimes(2);
   expect(JSON.parse(storage.data.get('blockpang:v2:u1:save')!)).toEqual(record);
+});
+
+it('저장소가 풀리면 메모리에 있던 다른 값도 옮기고, 지운 값은 지운다', () => {
+  local.localPendingMerge.write({ uid: 'u1', save: saveOf() });
+  storage.broken = true;
+  local.localSettings.write({ bgm: true, sfx: true, vibration: true });
+  local.localPendingMerge.remove();
+  expect(local.localPendingMerge.read()).toBeNull();
+  storage.broken = false;
+  local.localSave('u1').write(record);
+  expect(local.canPersist()).toBe(true);
+  expect([...storage.data.keys()].sort()).toEqual(['blockpang:v2:settings', 'blockpang:v2:u1:save']);
 });
 
 it('localStorage에 손대기만 해도 오류가 나는 브라우저', () => {

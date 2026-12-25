@@ -1,10 +1,12 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore, setLogLevel } from 'firebase/firestore';
 import { env } from '../app/env';
 
 // 개발 서버가 이 파일을 다시 불러와도 이미 만든 앱을 그대로 쓴다.
 const [existing] = getApps();
+// SDK의 경고에는 사용자 번호가 든 주소가 찍힌다. 실패는 errors.ts가 화면에 알린다.
+setLogLevel('error');
 const app = existing ?? initializeApp(env.firebase);
 export const auth = getAuth(app);
 // 오프라인 캐시는 켜지 않는다. 보조 저장은 src/services/local.ts가 맡는다.

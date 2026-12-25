@@ -7,6 +7,7 @@ import { isCount, isRecord, parseSave } from './saveData';
 const PREFIX = 'blockpang:v2:';
 /** 저장하지 못한 값. 새로고침하면 사라진다. */
 const memory = new Map<string, string>();
+const REMOVED = 'null';
 let blocked = false;
 let persistent = true;
 const listeners = new Set<() => void>();
@@ -46,17 +47,30 @@ export function readLocal(key: string): unknown {
   }
 }
 
+/** 저장소가 다시 되면 메모리에 있던 값을 옮긴다. */
+function settle() {
+  for (const [key, text] of memory) {
+    try {
+      if (text === REMOVED) localStorage.removeItem(key);
+      else localStorage.setItem(key, text);
+      memory.delete(key);
+    } catch {
+      // 아직 가득 차 있다. 메모리에 그대로 둔다.
+    }
+  }
+}
+
 export function writeLocal(key: string, value: unknown): void {
   const text = JSON.stringify(value);
-  if (attempt(() => localStorage.setItem(key, text))) memory.delete(key);
-  else memory.set(key, text);
+  memory.set(key, text);
+  if (attempt(() => localStorage.setItem(key, text))) settle();
   updateStatus();
 }
 
 export function removeLocal(key: string): void {
   // 지우지 못했으면 비었다고 기억해서 옛 값이 다시 보이지 않게 한다.
-  if (attempt(() => localStorage.removeItem(key))) memory.delete(key);
-  else memory.set(key, 'null');
+  memory.set(key, REMOVED);
+  if (attempt(() => localStorage.removeItem(key))) settle();
   updateStatus();
 }
 
@@ -79,7 +93,7 @@ function parseLocalSave(value: unknown): LocalSave | null {
   if (!isRecord(value) || typeof value.pending !== 'boolean' || typeof value.tempName !== 'boolean') return null;
   const { pending, tempName, runId } = value;
   const save = parseSave(value.save);
-  return save && (runId === null || typeof runId === 'string') ? { save, pending, runId, tempName } : null;
+  return save && (runId === null || (typeof runId === 'string' && runId !== '')) ? { save, pending, runId, tempName } : null;
 }
 
 export interface Session { runId: string; game: GameState }

@@ -11,12 +11,16 @@ const server = vi.hoisted(() => ({
   error: '' as string,
   /** 값이 있으면 이것이 끝난 뒤에 저장한다 */
   gate: null as Promise<void> | null,
+  /** 값이 있으면 이것이 끝난 뒤에 오류를 던진다 */
+  failAfter: null as Promise<void> | null,
 }));
 vi.mock('../src/services/firebase', () => ({ db: {} }));
 vi.mock('firebase/firestore', () => ({
   doc: (_db: unknown, ...path: string[]) => path.join('/'),
   serverTimestamp: () => 'SERVER_TIME',
   runTransaction: async (_db: unknown, work: (tx: object) => Promise<unknown>) => {
+    if (server.error) await Promise.resolve();
+    if (server.error) await server.failAfter;
     if (server.error) throw Object.assign(new Error('비밀 내용'), { code: server.error });
     if (server.gate) await server.gate;
     let write = () => {};
@@ -49,7 +53,7 @@ const put = (save: Save, uid = 'me') => server.docs.set(`saves/${uid}`, { ...sav
 const counts = () => { const now = [server.reads, server.writes]; server.reads = server.writes = 0; return now; };
 const localRecord = (storage: ReturnType<typeof fakeStorage>, uid = 'me') => JSON.parse(storage.data.get(`blockpang:v2:${uid}:save`)!);
 
-beforeEach(() => { server.docs.clear(); server.error = ''; server.gate = null; counts(); });
+beforeEach(() => { server.docs.clear(); server.error = ''; server.gate = server.failAfter = null; counts(); });
 afterEach(() => { stops.splice(0).forEach((stop) => stop()); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('loadSave', () => {
@@ -85,7 +89,10 @@ describe('loadSave', () => {
   it('두 번 불러도 서버는 한 번만 읽는다(StrictMode)', async () => {
     const app = await open();
     app.loadSave('me').stop();
-    await app.loadSave('me').synced;
+    const { synced } = app.loadSave('me');
+    expect(app.getSaveState().syncing).toBe(true);
+    await synced;
+    expect(app.getSaveState().syncing).toBe(false);
     expect(counts()).toEqual([1, 1]);
   });
 
@@ -253,11 +260,28 @@ describe('finishRun', () => {
     expect(stored()).toMatchObject({ replayClears: 2, stages: { 1: { best: 2000 }, 2: { best: 2000 } } });
   });
 
+  it('앞 요청이 다음 판까지 저장했으면, 뒤 요청이 실패해도 안내가 남지 않는다', async () => {
+    const app = await open();
+    await app.loadSave('me').synced;
+    let release = () => {};
+    server.gate = new Promise((resolve) => { release = resolve; });
+    const first = app.finishRun(run());
+    server.error = 'unavailable';
+    const second = app.finishRun(run({ runId: 'run-2', stage: 2 }));
+    // 뒤 요청은 앞 요청이 끝난 다음에 실패한다
+    server.failAfter = first.then(() => {});
+    release();
+    await Promise.all([first, second]);
+    expect(stored().replayClears).toBe(2);
+    expect(app.getSaveState()).toMatchObject({ pending: false, syncing: false, notice: null });
+  });
+
   it('잘못된 결과와 loadSave 전의 호출은 거절한다', async () => {
     const app = await open();
     await expect(app.finishRun(run())).rejects.toThrow('loadSave');
     await app.loadSave('me').synced;
-    for (const patch of [{ stage: 11 }, { stage: 0 }, { score: NaN }, { score: -1 }, { stars: 4 as 3 }, { runId: '' }, { used: items(-1) }]) {
+    await expect(app.finishRun(null as never)).rejects.toThrow(RangeError);
+    for (const patch of [{ cleared: 'false' as never }, { cleared: undefined }, { stars: 0 as const }, { stage: 11 }, { stage: 0 }, { score: NaN }, { score: -1 }, { stars: 4 as 3 }, { runId: '' }, { used: items(-1) }]) {
       await expect(app.finishRun(run(patch))).rejects.toThrow(RangeError);
     }
     expect(app.getSaveState().pending).toBe(false);
@@ -292,6 +316,24 @@ it('계정을 바꾸면 앞 계정의 늦은 결과가 섞이지 않는다', asy
   await old.synced;
   expect(app.getSaveState().save).toEqual(save);
   expect(app.getSaveState().save).toEqual(localRecord(app.storage, 'other').save);
+});
+
+it('stop 뒤에 늦게 온 결과가 지운 기록을 되살리지 않는다', async () => {
+  const app = await open();
+  let release = () => {};
+  server.gate = new Promise((resolve) => { release = resolve; });
+  const loaded = app.loadSave('me');
+  loaded.stop();
+  app.storage.data.clear();
+  release();
+  await loaded.synced;
+  expect(app.storage.data.size).toBe(0);
+});
+
+it('이 기기에 기록이 없으면 사용량을 넘겨도 저장했다고 말하지 않는다', async () => {
+  const app = await open();
+  server.error = 'resource-exhausted';
+  expect((await app.loadSave('me').synced).notice).toMatchObject({ kind: 'resource-exhausted', message: '기록을 불러오지 못했어요. 다시 시도해 주세요' });
 });
 
 it('localStorage를 못 써도 판을 반영하고 서버에 저장한다. 실패하면 이 기기에 저장했다고 말하지 않는다', async () => {

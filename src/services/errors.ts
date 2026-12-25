@@ -37,12 +37,12 @@ const READ_FAILED = '기록을 불러오지 못했어요. 다시 시도해 주�
 /** 브라우저 저장소도 막혔을 때. 이 기기에 저장했다고 말할 수 없다. */
 const NOT_SAVED = '기록을 저장하지 못했어요. 창을 닫지 말고 다시 시도해 주세요';
 
-/** 오류를 화면 문장으로 바꾼다. 원래 오류 내용은 밖으로 내보내지 않는다. */
-export function describeError(error: unknown, action: 'read' | 'save'): Notice {
+/** 오류를 화면 문장으로 바꾼다. 원래 오류 내용은 밖으로 내보내지 않는다. savedHere는 이 기기에 기록이 남아 있는지. */
+export function describeError(error: unknown, action: 'read' | 'save', savedHere = canPersist()): Notice {
   const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
   const kind = KINDS[code.replace(/^firestore\//, '')] ?? 'unknown';
   if (kind === 'permission-denied' || kind === 'unauthenticated') return { kind, message: LOGIN, retryable: false };
-  if (action === 'read') return { kind, message: kind === 'resource-exhausted' && canPersist() ? BUSY : READ_FAILED, retryable: true };
-  if (!canPersist()) return { kind, message: NOT_SAVED, retryable: true };
+  if (action === 'read') return { kind, message: kind === 'resource-exhausted' && savedHere ? BUSY : READ_FAILED, retryable: true };
+  if (!savedHere) return { kind, message: NOT_SAVED, retryable: true };
   return { kind, message: kind === 'resource-exhausted' ? BUSY : SAVED_HERE, retryable: true };
 }

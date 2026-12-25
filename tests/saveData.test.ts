@@ -94,7 +94,7 @@ describe('판 반영', () => {
 describe('parseSave', () => {
   it('아는 항목만 남긴다', () => expect(parseSave({ ...saveOf(), token: 'x', updatedAt: 1 })).toEqual(saveOf()));
   it.each<[string, unknown]>([
-    ['빈 값', null], ['글자', 'x'], ['배열', []], ['다른 버전', saveOf({ version: 2 as 1 })], ['짧은 닉네임', saveOf({ nickname: '가' })], ['닉네임 없음', { ...saveOf(), nickname: undefined }],
+    ['빈 값', null], ['글자', 'x'], ['배열', []], ['다른 버전', saveOf({ version: 2 as 1 })], ['11자 닉네임', saveOf({ nickname: '가'.repeat(11) })], ['공백 닉네임', saveOf({ nickname: '   ' })], ['짧은 닉네임', saveOf({ nickname: '가' })], ['닉네임 없음', { ...saveOf(), nickname: undefined }],
     ['11번 스테이지', saveOf({ stages: { 11: { best: 1, stars: 1 } } })], ['상한을 넘는 점수', saveOf({ stages: { 1: { best: 15_001, stars: 1 } } })],
     ['별 4개', saveOf({ stages: { 1: { best: 1, stars: 4 as 3 } } })], ['스테이지가 배열', { ...saveOf(), stages: [] }], ['음수 횟수', saveOf({ replayClears: -1 })],
     ['NaN', saveOf({ replayClears: NaN })], ['소수 개수', saveOf({ bought: items(0.5) })], ['산 것보다 많은 사용', saveOf({ used: items(1) })],

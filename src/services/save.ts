@@ -3,7 +3,7 @@ import type { Notice } from './errors';
 import { describeError, withTimeout } from './errors';
 import { db } from './firebase';
 import type { LocalSave } from './local';
-import { localSave } from './local';
+import { canPersist, localSave } from './local';
 import type { RunResult, Save } from './saveData';
 import { addRun, isRunResult, mergeSaves, newSave, parseSave, sameSave } from './saveData';
 
@@ -66,6 +66,8 @@ let active: { owner: string; sent: string; done: Promise<SaveState> } | null = n
 
 /** 서버에 저장된 값을 이 기기에 반영한다. 그사이 새로 깬 판이 있으면 미전송 표시가 남는다. */
 function applyServer(owner: string, order: number, server: Save) {
+  // 로그아웃하거나 계정을 바꾼 뒤에 온 결과로 지운 기록을 되살리지 않는다. 보내지 못한 표시는 남아서 다음에 다시 보낸다.
+  if (owner !== uid) return;
   // 8초를 넘긴 옛 요청이 더 새 요청보다 늦게 도착했다. 새 결과에 이미 들어 있다.
   if (order < applied) return;
   applied = order;
@@ -80,18 +82,21 @@ function applyServer(owner: string, order: number, server: Save) {
 /** 실패해도 예외를 던지지 않고 notice로 알린다. */
 function sync(owner: string, action: 'read' | 'save'): Promise<SaveState> {
   const sent = JSON.stringify(localSave(owner).read());
+  publish(owner, { syncing: true });
   if (active?.owner === owner && active.sent === sent) return active.done;
   const order = ++started;
-  publish(owner, { syncing: true });
   // 시간 초과 뒤에 늦게 성공해도 반영되도록 기다리는 것과 반영하는 것을 나눈다.
   const work = writeServer(owner, newSave()).then((server) => applyServer(owner, order, server));
-  const finish = (notice: Notice | null) => {
-    const latest = active === current;
-    if (latest) active = null;
-    if (latest) publish(owner, { syncing: false, notice });
+  const finish = (error?: unknown) => {
+    if (active !== current) return state;
+    active = null;
+    const local = localSave(owner).read();
+    // 앞 요청이 이 판까지 함께 저장했으면 실패해도 알릴 것이 없다.
+    const failed = error !== undefined && (action === 'read' || local?.pending);
+    publish(owner, { syncing: false, notice: failed ? describeError(error, action, canPersist() && local !== null) : null });
     return state;
   };
-  const current = { owner, sent, done: withTimeout(work).then(() => finish(null), (error: unknown) => finish(describeError(error, action))) };
+  const current = { owner, sent, done: withTimeout(work).then(() => finish(), (error: unknown) => finish(error ?? new Error())) };
   active = current;
   return current.done;
 }
