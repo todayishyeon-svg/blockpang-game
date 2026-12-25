@@ -141,12 +141,12 @@ function parseSession(value: unknown): Session | null {
   return { runId, seed, rev, status, game, used: { hammer, shuffle }, reward };
 }
 
-/** 계정을 합치는 중인 게스트의 기록 */
-export interface PendingMerge { uid: string; save: Save }
+/** 계정을 합치는 중인 게스트의 기록. to는 합치기를 누른 계정의 uid이고, 아직 누르지 않았으면 없다. */
+export interface PendingMerge { uid: string; save: Save; to?: string }
 function parsePendingMerge(value: unknown): PendingMerge | null {
   if (!isRecord(value) || typeof value.uid !== 'string' || value.uid === '') return null;
   const save = parseSave(value.save);
-  return save && { uid: value.uid, save };
+  return save && { uid: value.uid, save, ...(typeof value.to === 'string' && value.to !== '' ? { to: value.to } : {}) };
 }
 
 export interface Settings { bgm: boolean; sfx: boolean; vibration: boolean }

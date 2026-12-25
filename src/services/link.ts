@@ -74,7 +74,7 @@ export function watchLink(): () => void {
     const { user } = getAuthState();
     if (user?.uid === owner) return;
     owner = user?.uid;
-    if (user && !user.guest && login?.resuming) return publish({ ...OFFER, phase: 'merged' });
+    if (user && !user.guest && login?.resuming && !localPendingMerge.read()) return publish({ ...OFFER, phase: 'merged' });
     // 합치면서 이 창의 계정을 바꾸는 중이면 mergeNow가 마무리한다.
     if (user && state.busy) return;
     if (state !== OFFER) resetLink();
@@ -156,6 +156,11 @@ async function readExisting() {
   const { user } = getAuthState();
   const app = other;
   if (!app || !target || !user) return;
+  const to = localPendingMerge.read()?.to;
+  if (to && to !== target.uid) {
+    await closeOther();
+    return publish({ phase: 'confirm', busy: false, notice: '처음 합치려던 Google 계정으로 로그인해 주세요' });
+  }
   try {
     const snapshot = await withTimeout(getDoc(doc(app.db, 'saves', target.uid)));
     if (other !== app) return;
@@ -189,7 +194,8 @@ export async function mergeNow(): Promise<void> {
   }
   const { db: otherDb } = other;
   const next = target;
-  const mine = keepPending(user.uid);
+  // 저장한 뒤 끊기면 이 계정으로만 마저 합친다.
+  const mine = keepPending(user.uid, next.uid);
   if (!mine) return;
   begin();
   try {

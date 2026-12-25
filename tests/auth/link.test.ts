@@ -395,6 +395,42 @@ describe('중간에 끊겼을 때', () => {
     expect(app.localSession(google).read()).toMatchObject({ runId: 'run-7' });
   });
 
+  it('7번 뒤에 다른 Google 계정으로 로그인하면 합치지 않고, 원래 계정으로 로그인하면 합친다', async () => {
+    const { guest, google } = await cutAfter('account');
+    world.google = 'other';
+    await app.signInWithGoogle();
+    await vi.waitFor(() => expect(app.uid()).not.toBeNull());
+    const other = app.uid()!;
+    await app.synced();
+    expect(other).not.toBe(google);
+    expect(app.getLinkState().phase).toBe('offer');
+    expect((await stored(other))!.stages).toEqual({});
+    expect(app.localPendingMerge.read()).toMatchObject({ uid: guest, to: google });
+    await app.leave();
+    await vi.waitFor(() => expect(app.uid()).toBeNull());
+    world.google = 'g';
+    await app.signInWithGoogle();
+    await vi.waitFor(() => expect(app.getSaveState()).toMatchObject({ pending: false, syncing: false, save: MERGED }));
+    expect([app.uid(), app.getLinkState().phase, pendingOf()]).toEqual([google, 'merged', null]);
+    expect(await stored(google)).toMatchObject(MERGED);
+  });
+
+  it.each([['6번 뒤의 게스트', 'merge'], ['7번 뒤의 새 게스트', 'account']])('%s가 다른 Google 계정을 고르면 막고, 원래 계정으로는 끝낸다', async (_, work) => {
+    const { google } = await cutAfter(work);
+    if (!app.uid()) { await app.startAsGuest(); await vi.waitFor(() => expect(app.uid()).not.toBeNull()); await app.synced(); }
+    const guest = app.uid()!;
+    app.resumeLink();
+    world.google = 'other';
+    await app.confirmExisting();
+    expect(app.getLinkState()).toMatchObject({ phase: 'confirm', busy: false, notice: '처음 합치려던 Google 계정으로 로그인해 주세요' });
+    world.google = 'g';
+    await app.confirmExisting();
+    expect(app.getLinkState().phase).toBe('compare');
+    await app.mergeNow();
+    await vi.waitFor(() => expect(app.getSaveState()).toMatchObject({ pending: false, syncing: false, save: MERGED }));
+    expect([app.uid(), await stored(guest)]).toEqual([google, null]);
+  });
+
   it('7번 뒤에 새 게스트로 시작해도 기록을 이어받고, 나중에 합칠 수 있다', async () => {
     const { google } = await cutAfter('account');
     await app.startAsGuest();

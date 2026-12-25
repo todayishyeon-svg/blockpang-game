@@ -80,6 +80,7 @@ export function HomeScreen() {
       <div className="home-notices">
         <SaveNotice />
         {guest && localPendingMerge.read() && <section aria-label="기록 합치기" className="notice"><span>기록 합치기를 마저 해 주세요</span><LinkButton to="/link">마저 하기</LinkButton></section>}
+        {!guest && localPendingMerge.read() && <section aria-label="기록 합치기" className="notice"><span>합치지 못한 기록이 있어요. 합치려던 Google 계정으로 다시 로그인해 주세요</span><LinkButton to="/settings">설정</LinkButton></section>}
         {damaged && <p role="status" className="notice">하던 판을 불러오지 못했어요. 새로 시작해 주세요</p>}
         {!persistent && <p role="status" className="notice">브라우저가 저장을 막고 있어요. 새로고침하면 하던 판이 사라져요</p>}
       </div>

@@ -931,6 +931,16 @@ describe('계정 연결', () => {
     expect(await screen.findByRole('heading', { name: '기록을 합쳤어요' })).toBeTruthy();
   });
 
+  it('합치려던 계정이 아닌 Google 계정이면 합치지 않고 홈에서 알린다', async () => {
+    server.user = null;
+    localStorage.setItem('blockpang:v2:pendingMerge', JSON.stringify({ uid: 'gone', to: 'first', save: saveOf({ stages: cleared(2), replayClears: 2 }) }));
+    await open('/');
+    await press('Google로 계속하기');
+    expect(await screen.findByText(/합치려던 Google 계정으로 다시 로그인해 주세요/)).toBeTruthy();
+    expect(where).toBe('/');
+    expect(server.docs.get('saves/google')).toMatchObject({ stages: {} });
+  });
+
   it('로그인이 풀린 채 끊겼으면 시작 화면에서 알리고, Google로 로그인하면 합친다', async () => {
     server.user = null;
     localStorage.setItem('blockpang:v2:pendingMerge', JSON.stringify({ uid: 'gone', save: saveOf({ stages: cleared(2), replayClears: 2 }) }));

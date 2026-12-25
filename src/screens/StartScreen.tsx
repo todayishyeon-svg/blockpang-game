@@ -48,7 +48,7 @@ export function StartScreen() {
 
   return (
     <Cover>
-      {pending && <p role="status" className="notice start-merge">기록 합치기를 마저 해 주세요.<br />Google로 계속하면 이어서 합쳐요</p>}
+      {pending && <p role="status" className="notice start-merge">기록 합치기를 마저 해 주세요.<br />합치려던 Google 계정으로 계속하면 돼요</p>}
       {blocked && <PopupBlocked />}
       {notice && <p role="alert" className="alert">{notice.message}</p>}
       {/* 로그인 창이 다른 창 뒤에 숨으면 다시 열 수 있게 Google 버튼은 끄지 않는다. */}
