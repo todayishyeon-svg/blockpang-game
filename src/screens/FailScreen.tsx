@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useStage } from '../app/hooks';
-import { continueRun, dropRun, readRun } from '../app/run';
+import { closeRun, continueRun, readRun } from '../app/run';
 import { ITEMS, UI } from '../assets';
 import { Button } from '../components/Button';
 import { Frame } from '../components/Frame';
@@ -24,10 +24,12 @@ export function FailScreen() {
   const owned = save.bought.moves - save.used.moves;
   const play = `/play/${stageId}`;
   const keepPlaying = () => {
-    if (continueRun(uid)) navigate(play, { replace: true });
+    // 다른 탭이 먼저 이어 갔으면 바뀌는 것이 없고, 게임 화면이 그 판을 연다.
+    continueRun(uid);
+    navigate(play, { replace: true });
   };
   const leave = (to: string) => {
-    dropRun(uid);
+    closeRun(uid);
     navigate(to, { replace: true });
   };
 

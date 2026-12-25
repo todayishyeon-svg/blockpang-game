@@ -16,15 +16,16 @@ afterEach(() => vi.unstubAllGlobals());
 const record = { save: saveOf(), pending: true, runId: 'r1', tempName: false };
 const row = { id: 'a', nickname: '팡팡왕', totalScore: 1, clearedStages: 1, comment: '', isSample: true, updatedAt: 1 };
 const game = createGame(STAGES[6], 1);
+const session = { runId: 'r1', seed: 1, rev: 3, status: 'playing' as const, game, used: { hammer: 1, shuffle: 2 }, reward: null };
 
 it('정해진 이름으로 저장하고 그대로 읽는다', () => {
-  local.localSession('u1').write({ runId: 'r1', game, used: { hammer: 1, shuffle: 2 } });
+  local.localSession('u1').write(session);
   local.localSave('u1').write(record);
   local.localPendingMerge.write({ uid: 'u1', save: saveOf() });
   local.localSettings.write({ bgm: true, sfx: false, vibration: true });
   local.localRankings.write({ savedAt: 5, rows: [row] });
   expect([...storage.data.keys()]).toEqual(['u1:session', 'u1:save', 'pendingMerge', 'settings', 'rankings'].map((name) => `blockpang:v2:${name}`));
-  expect(local.localSession('u1').read()).toEqual({ runId: 'r1', game, used: { hammer: 1, shuffle: 2 } });
+  expect(local.localSession('u1').read()).toEqual(session);
   expect(local.localSave('u1').read()).toEqual(record);
   expect(local.localPendingMerge.read()).toEqual({ uid: 'u1', save: saveOf() });
   expect(local.localSettings.read()).toEqual({ bgm: true, sfx: false, vibration: true });
@@ -51,6 +52,22 @@ it('손상된 하던 판과 랭킹 한 줄도 무시한다', () => {
   storage.data.set('blockpang:v2:u1:session', JSON.stringify({ runId: 'r1', game: { version: 1, score: -1 } }));
   storage.data.set('blockpang:v2:rankings', JSON.stringify({ savedAt: 5, rows: [row, { ...row, totalScore: 'x' }] }));
   expect([local.localSession('u1').read(), local.localRankings.read()]).toEqual([null, null]);
+});
+
+it('하던 판이 없는 것과 손상된 것을 구분한다', () => {
+  const slot = local.localSession('u1');
+  const put = (value: unknown) => storage.data.set('blockpang:v2:u1:session', typeof value === 'string' ? value : JSON.stringify(value));
+  expect(slot.damaged()).toBe(false);
+  slot.write(session);
+  expect(slot.damaged()).toBe(false);
+  const saved = JSON.parse(storage.data.get('blockpang:v2:u1:session')!) as typeof session;
+  const reward = { coins: 60, newStars: 1, isBest: true };
+  for (const bad of ['{', '', '[]', { ...saved, status: 'cleared', reward }, { ...saved, status: 'paused' }, { ...saved, reward }, { ...saved, seed: -1 }, { ...saved, rev: undefined }, { ...saved, used: null }, { ...saved, game: { ...saved.game, score: 5 } }]) {
+    put(bad);
+    expect([slot.read(), slot.damaged()], JSON.stringify(bad).slice(0, 40)).toEqual([null, true]);
+  }
+  slot.remove();
+  expect(slot.damaged()).toBe(false);
 });
 
 it('정해지지 않은 값은 읽어도 나오지 않는다', () => {

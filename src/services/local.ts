@@ -36,6 +36,7 @@ function updateStatus() {
   listeners.forEach((notify) => notify());
 }
 
+/** 값이 없으면 null, 읽을 수 없는 글자면 undefined */
 export function readLocal(key: string): unknown {
   let text = memory.get(key) ?? null;
   if (text === null) attempt(() => { text = localStorage.getItem(key); });
@@ -43,7 +44,7 @@ export function readLocal(key: string): unknown {
   try {
     return JSON.parse(text ?? 'null');
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -77,7 +78,19 @@ export function removeLocal(key: string): void {
 /** 읽을 때마다 형식을 검사한다. 손상된 값은 없는 것으로 본다. */
 function slot<T>(name: string, parse: (value: unknown) => T | null, encode: (value: T) => unknown = (value) => value) {
   const key = PREFIX + name;
-  return { read: () => parse(readLocal(key)), write: (value: T) => writeLocal(key, encode(value)), remove: () => removeLocal(key) };
+  return {
+    read: () => parse(readLocal(key)),
+    /** 값은 있는데 쓸 수 없는지 */
+    damaged: () => { const value = readLocal(key); return value !== null && parse(value) === null; },
+    write: (value: T) => writeLocal(key, encode(value)),
+    remove: () => removeLocal(key),
+    /** 다른 탭이 이 값을 바꾸거나 지우면 부른다. 해제하는 함수를 돌려준다. */
+    watch(listener: () => void) {
+      const onStorage = (event: StorageEvent) => { if (event.key === key || event.key === null) listener(); };
+      window.addEventListener('storage', onStorage);
+      return () => window.removeEventListener('storage', onStorage);
+    },
+  };
 }
 
 export interface LocalSave {
@@ -96,13 +109,35 @@ function parseLocalSave(value: unknown): LocalSave | null {
   return save && (runId === null || (typeof runId === 'string' && runId !== '')) ? { save, pending, runId, tempName } : null;
 }
 
-/** used는 이 판에서 쓴 아이템. 판이 끝나야 세이브에 더해진다. */
-export interface Session { runId: string; game: GameState; used: { hammer: number; shuffle: number } }
+export type RunStatus = 'playing' | 'cleared' | 'failed';
+/** 깬 판에서 새로 받은 것. 결과 화면을 새로고침해도 같은 값을 보여 준다. */
+export interface RunReward { coins: number; newStars: number; isBest: boolean }
+export interface Session {
+  runId: string;
+  seed: number;
+  /** 저장할 때마다 1씩 늘어난다. */
+  rev: number;
+  status: RunStatus;
+  game: GameState;
+  /** 이 판에서 쓴 아이템. 판이 끝나야 세이브에 더해진다. */
+  used: { hammer: number; shuffle: number };
+  /** 깬 판에만 있다. */
+  reward: RunReward | null;
+}
+const GAME_STATUS = { playing: 'playing', cleared: 'won', failed: 'lost' };
+function parseReward(value: unknown): RunReward | null {
+  if (!isRecord(value)) return null;
+  const { coins, newStars, isBest } = value;
+  return isCount(coins) && isCount(newStars, 3) && typeof isBest === 'boolean' ? { coins, newStars, isBest } : null;
+}
 function parseSession(value: unknown): Session | null {
-  if (!isRecord(value) || typeof value.runId !== 'string' || value.runId === '') return null;
+  if (!isRecord(value) || typeof value.runId !== 'string' || value.runId === '' || !isRecord(value.used)) return null;
+  const { runId, seed, rev, status, used: { hammer, shuffle } } = value;
   const game = restore(value.game);
-  const { hammer = 0, shuffle = 0 } = isRecord(value.used) ? value.used : {};
-  return game && isCount(hammer) && isCount(shuffle) ? { runId: value.runId, game, used: { hammer, shuffle } } : null;
+  const reward = parseReward(value.reward);
+  if (!game || !isCount(seed) || !isCount(rev) || !isCount(hammer) || !isCount(shuffle)) return null;
+  if ((status !== 'playing' && status !== 'cleared' && status !== 'failed') || GAME_STATUS[status] !== game.status || (status === 'cleared') !== (reward !== null)) return null;
+  return { runId, seed, rev, status, game, used: { hammer, shuffle }, reward };
 }
 
 /** 계정을 합치는 중인 게스트의 기록 */
@@ -135,7 +170,7 @@ function parseRankings(value: unknown): RankingCache | null {
   return rows.every((row) => row !== null) ? { savedAt: value.savedAt, rows } : null;
 }
 
-export const localSession = (uid: string) => slot<Session>(`${uid}:session`, parseSession, ({ runId, game, used }) => ({ runId, game: serialize(game), used }));
+export const localSession = (uid: string) => slot<Session>(`${uid}:session`, parseSession, (run) => ({ ...run, game: serialize(run.game) }));
 export const localSave = (uid: string) => slot(`${uid}:save`, parseLocalSave);
 /** 결과 화면의 계정 연결 권유를 닫았는지 */
 export const localOfferClosed = (uid: string) => slot(`${uid}:offerClosed`, (value) => (value === true ? value : null));

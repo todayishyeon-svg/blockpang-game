@@ -1,8 +1,8 @@
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useStage } from '../app/hooks';
-import type { RunSummary } from '../app/run';
-import { dropRun, isFirstRun, keepRun, openRun } from '../app/run';
+import { beginRun, checkEntry, closeRun, dropRun, isFirstRun, isMine, keepRun, openRun, restartRun } from '../app/run';
 import { ITEMS } from '../assets';
 import { Button, IconButton } from '../components/Button';
 import { Dialog } from '../components/Dialog';
@@ -13,7 +13,7 @@ import type { GameStart, Hud, Item, Turn } from '../game/bus';
 import { bus } from '../game/bus';
 import { GameCanvas } from '../game/GameCanvas';
 import { goalLeft } from '../game/rules';
-import { localGuideSeen, localSettings } from '../services/local';
+import { localGuideSeen, localSession, localSettings } from '../services/local';
 import { coinsOf } from '../services/save';
 import { goalItems } from './goals';
 import './PlayScreen.css';
@@ -24,20 +24,63 @@ const LOW_MOVES = 5;
 /** S4 게임. 이 스테이지에서 하던 판이 있으면 이어서 한다. */
 export function PlayScreen() {
   const { stageId } = useStage();
-  return <Play key={stageId} />;
+  const [visit, setVisit] = useState(0);
+  return <Gate key={`${stageId}-${visit}`} onReload={() => setVisit(visit + 1)} />;
 }
 
-function Play() {
+/** 저장된 판을 먼저 살핀다. 끝난 판이면 결과로 보내고, 버려야 하는 판이 있으면 묻는다. */
+function Gate({ onReload }: { onReload: () => void }) {
+  const { uid, stageId } = useStage();
+  const navigate = useNavigate();
+  const [entry, setEntry] = useState(() => checkEntry(uid, stageId));
+  const { kind } = entry;
+  useEffect(() => { if (kind === 'damaged') closeRun(uid); }, [kind, uid]);
+
+  if (kind === 'cleared') return <Navigate to={`/result/${stageId}`} replace />;
+  if (kind === 'failed') return <Navigate to={`/fail/${stageId}`} replace />;
+  if (entry.kind === 'ready') return <Play onReload={onReload} />;
+  const goHome = () => navigate('/', { replace: true });
+  const startNew = () => setEntry({ kind: 'ready' });
+  if (entry.kind !== 'other') {
+    return (
+      <Ask label="하던 판을 불러오지 못함" title="하던 판을 불러오지 못했어요" text="새로 시작해 주세요" onClose={goHome}>
+        <Button look="primary" onClick={startNew}>새로 시작하기</Button>
+        <Button onClick={goHome}>홈으로</Button>
+      </Ask>
+    );
+  }
+  return (
+    <Ask label="다른 스테이지의 하던 판" title="하던 판이 있어요" text={<>스테이지 {entry.stage}, 이동 {entry.moves}번 남음<br />새로 시작하면 그 판은 사라져요</>} onClose={goHome}>
+      <Button look="primary" onClick={() => navigate(`/play/${entry.stage}`, { replace: true })}>하던 판 이어서 하기</Button>
+      <Button onClick={startNew}>스테이지 {stageId} 새로 시작하기</Button>
+      <Button onClick={goHome}>홈으로</Button>
+    </Ask>
+  );
+}
+
+interface AskProps { label: string; title: string; text: ReactNode; onClose: () => void; children: ReactNode }
+function Ask({ label, title, text, onClose, children }: AskProps) {
+  return (
+    <Frame rays={{ size: 900, top: -50, opacity: 0.4 }}>
+      <Dialog label={label} onClose={onClose}>
+        <h2>{title}</h2>
+        <p className="play-dialog-text">{text}</p>
+        <div className="dialog-actions">{children}</div>
+      </Dialog>
+    </Frame>
+  );
+}
+
+function Play({ onReload }: { onReload: () => void }) {
   const { uid, stageId, save } = useStage();
   const navigate = useNavigate();
   const [opened] = useState(() => openRun(uid, stageId));
   const run = useRef(opened);
-  const summary = useRef<RunSummary | null>(null);
   const [hud, setHud] = useState<Hud>(() => ({ score: opened.game.score, moves: opened.game.moves, left: goalLeft(opened.game) }));
   const [used, setUsed] = useState(opened.used);
   const [guide, setGuide] = useState(() => isFirstRun(uid, stageId, save) && opened.game.moves === opened.game.stage.moves);
   const [armed, setArmed] = useState(false);
-  const [open, setOpen] = useState<'pause' | Item | null>(null);
+  const [open, setOpen] = useState<'pause' | 'elsewhere' | Item | null>(null);
 
   const paused = open !== null;
   const start = useCallback((): GameStart => ({
@@ -45,12 +88,16 @@ function Play() {
   }), [guide]);
   useEffect(() => { bus.emit(paused ? 'game:pause' : 'game:resume'); }, [paused]);
 
-  // 이미 진 판으로 들어왔을 때만 보낸다. 여기서 끝난 판의 이동은 onFailed가 맡는다.
-  if (opened.game.status === 'lost') return <Navigate to={`/fail/${stageId}`} replace />;
+  useEffect(() => { run.current = beginRun(uid, run.current); }, [uid]);
+  // 다른 탭이 판을 바꾸면 멈춘다. 끝난 판은 결과 화면으로 가는 중이라 그대로 둔다.
+  useEffect(() => localSession(uid).watch(() => {
+    if (run.current.status === 'playing' && !isMine(uid, run.current)) setOpen('elsewhere');
+  }), [uid]);
 
   const onTurn = ({ game, used: nowUsed }: Turn) => {
-    run.current = { ...run.current, game, used: nowUsed };
-    summary.current = keepRun(uid, run.current);
+    const kept = keepRun(uid, { ...run.current, game, used: nowUsed });
+    if (!kept) return setOpen('elsewhere');
+    run.current = kept;
     if (guide) localGuideSeen(uid).write(true);
     setGuide(false);
     setArmed(false);
@@ -58,8 +105,7 @@ function Play() {
     setUsed(game.status === 'playing' ? nowUsed : { hammer: 0, shuffle: 0 });
   };
   const restart = () => {
-    dropRun(uid);
-    run.current = openRun(uid, stageId);
+    run.current = restartRun(uid, stageId);
     setUsed(run.current.used);
     setArmed(false);
     bus.emit('game:start', start());
@@ -97,7 +143,7 @@ function Play() {
 
       <GameCanvas
         onReady={start} onHud={setHud} onTurn={onTurn}
-        onCleared={() => navigate(`/result/${stageId}`, { replace: true, state: summary.current })}
+        onCleared={() => navigate(`/result/${stageId}`, { replace: true })}
         onFailed={() => navigate(`/fail/${stageId}`, { replace: true })}
       />
 
@@ -123,6 +169,16 @@ function Play() {
             <Button onClick={restart}>처음부터 다시 하기</Button>
             <Button onClick={() => navigate('/', { replace: true })}>저장하고 홈으로</Button>
             <Button look="text" onClick={giveUp}>이 판 포기하기</Button>
+          </div>
+        </Dialog>
+      )}
+      {open === 'elsewhere' && (
+        <Dialog label="다른 창에서 게임 중">
+          <h2>다른 창에서 게임을 하고 있어요</h2>
+          <p className="play-dialog-text">여기서 이어하면 마지막으로 저장된 곳부터 시작해요</p>
+          <div className="dialog-actions">
+            <Button look="primary" onClick={onReload}>여기서 이어하기</Button>
+            <Button onClick={() => navigate('/', { replace: true })}>홈으로</Button>
           </div>
         </Dialog>
       )}

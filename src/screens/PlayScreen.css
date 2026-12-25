@@ -36,3 +36,4 @@
 .dialog .play-dialog-title { margin-bottom: 20px; font-size: 30px; }
 .play-dialog-item { margin-top: -70px; }
 .dialog .play-dialog-coins { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 20px; }
+.dialog .play-dialog-text { margin: 8px 0 20px; }

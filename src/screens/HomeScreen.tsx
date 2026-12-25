@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import type { GameContext } from '../app/hooks';
 import { useGame } from '../app/hooks';
 import { LAST_STAGE, currentStage, isOpen, totalScore, totalStars } from '../app/progress';
-import { readRun } from '../app/run';
+import { closeRun, isRunDamaged, isTouched, readRun } from '../app/run';
 import { PLATES, UI } from '../assets';
 import { Button, TileLink } from '../components/Button';
 import { Frame } from '../components/Frame';
@@ -33,8 +33,10 @@ export function HomeScreen() {
   const [shaking, setShaking] = useState(0);
   const current = currentStage(save);
   const coins = formatNumber(coinsOf(save));
-  const saved = readRun(uid)?.game;
-  const run = saved?.status === 'playing' && location.pathname === '/' ? saved : null;
+  const saved = readRun(uid);
+  const run = saved?.status === 'playing' && isTouched(saved) && location.pathname === '/' ? saved.game : null;
+  const [damaged] = useState(() => isRunDamaged(uid));
+  useEffect(() => { if (damaged) closeRun(uid); }, [damaged, uid]);
 
   // 잠긴 스테이지 주소로 왔다가 돌아온 때. 새로고침하면 다시 뜨지 않게 방문 기록에서 지운다.
   const cameLocked = (location.state as { locked?: boolean } | null)?.locked === true;
@@ -77,6 +79,7 @@ export function HomeScreen() {
 
       <div className="home-notices">
         <SaveNotice />
+        {damaged && <p role="status" className="notice">하던 판을 불러오지 못했어요. 새로 시작해 주세요</p>}
         {!persistent && <p role="status" className="notice">브라우저가 저장을 막고 있어요. 새로고침하면 하던 판이 사라져요</p>}
       </div>
 

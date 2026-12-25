@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { useStage } from '../app/hooks';
 import { LAST_STAGE } from '../app/progress';
-import { parseSummary } from '../app/run';
+import { closeRun, readRun } from '../app/run';
 import { UI } from '../assets';
 import { Button, GoogleButton, TileLink } from '../components/Button';
 import { Frame } from '../components/Frame';
@@ -18,16 +18,22 @@ const COMMENT_MAX = 20;
 /** S5 성공 */
 export function ResultScreen() {
   const { uid, guest, stageId } = useStage();
-  const result = parseSummary(useLocation().state, uid, stageId);
+  // 홈이나 다음을 누르면 저장된 판이 먼저 지워진다. 화면을 떠날 때까지는 들어올 때의 판을 보여 준다.
+  const [run] = useState(() => readRun(uid));
   const [offerClosed, setOfferClosed] = useState(() => localOfferClosed(uid).read() === true);
   const navigate = useNavigate();
   const { toast, showToast } = useToast(110);
   const [comment, setText] = useState('');
-  if (!result) return <Navigate to="/" replace />;
+  if (!run?.reward || run.game.stage.id !== stageId) return <Navigate to="/" replace />;
 
-  const { stage, score, stars, isBest, coins, newStars } = result;
+  const { score, stars } = run.game;
+  const { coins, newStars, isBest } = run.reward;
   const offerLink = stars === 3 && guest && !offerClosed;
-  const last = stage === LAST_STAGE;
+  const last = stageId === LAST_STAGE;
+  const next = () => {
+    closeRun(uid);
+    navigate(`/stage/${last ? stageId : stageId + 1}`, { replace: true });
+  };
 
   const closeOffer = () => {
     localOfferClosed(uid).write(true);
@@ -35,7 +41,7 @@ export function ResultScreen() {
   };
   const share = async () => {
     const url = window.location.origin;
-    const text = `블록팡 스테이지 ${stage}에서 ${formatNumber(score)}점!`;
+    const text = `블록팡 스테이지 ${stageId}에서 ${formatNumber(score)}점!`;
     try {
       if (navigator.share) {
         await navigator.share({ title: '블록팡', text, url });
@@ -56,7 +62,7 @@ export function ResultScreen() {
     <Frame rays={{ size: 1100, top: -358, opacity: 0.9 }} clouds={false}>
       <img className="success-burst" src={UI.logoBurst} alt="" />
       <img className="frame-clouds" src={UI.clouds} alt="" />
-      <Title className="success-title" size={42} line={52} stroke={10}>스테이지 {stage} 성공!</Title>
+      <Title className="success-title" size={42} line={52} stroke={10}>스테이지 {stageId} 성공!</Title>
       <div role="img" aria-label={`별 3개 중 ${stars}개`} className="success-stars">
         {[1, 2, 3].map((n) => <img key={n} src={n <= stars ? UI.star : UI.starEmpty} alt="" />)}
       </div>
@@ -84,9 +90,9 @@ export function ResultScreen() {
       </div>
 
       <div className="success-actions">
-        <TileLink icon="home" to="/" replace>홈</TileLink>
+        <TileLink icon="home" to="/" replace onClick={() => closeRun(uid)}>홈</TileLink>
         <Button className="button-tile" onClick={() => void share()}><Icon name="share" />공유</Button>
-        <Button look="primary" onClick={() => navigate(`/stage/${last ? stage : stage + 1}`, { replace: true })}>{last ? '다시 도전하기' : '다음 스테이지'}</Button>
+        <Button look="primary" onClick={next}>{last ? '다시 도전하기' : '다음 스테이지'}</Button>
       </div>
       {toast}
     </Frame>
