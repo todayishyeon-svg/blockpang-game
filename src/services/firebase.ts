@@ -6,7 +6,8 @@ import type { Firestore } from 'firebase/firestore/lite';
 import { connectFirestoreEmulator, getFirestore, setLogLevel } from 'firebase/firestore/lite';
 import { env } from '../app/env';
 
-const MERGE_APP = 'merge';
+const MERGE_APP = 'merge-';
+let opened = 0;
 
 /** 개발과 테스트에서는 실제 프로젝트 대신 에뮬레이터에 연결한다. 앱을 만든 직후 한 번만 부른다. */
 function connectEmulators(target: Auth, store: Firestore) {
@@ -16,7 +17,7 @@ function connectEmulators(target: Auth, store: Firestore) {
 }
 
 // 개발 서버가 이 파일을 다시 불러와도 이미 만든 앱을 그대로 쓴다.
-const existing = getApps().find(({ name }) => name !== MERGE_APP);
+const existing = getApps().find(({ name }) => !name.startsWith(MERGE_APP));
 // SDK의 경고에는 사용자 번호가 든 주소가 찍힌다. 실패는 errors.ts가 화면에 알린다.
 setLogLevel('error');
 const app = existing ?? initializeApp(env.firebase);
@@ -28,9 +29,9 @@ if (!existing) connectEmulators(auth, db);
 
 export interface MergeApp { auth: Auth; db: Firestore; close(): Promise<void> }
 
-/** 게스트로 남은 채 기존 계정에 로그인해 볼 보조 앱. 로그인은 메모리에만 둬서 새로고침하면 사라진다. */
+/** 게스트로 남은 채 기존 계정에 로그인해 볼 보조 앱. 로그인은 메모리에만 둬서 새로고침하면 사라진다. 앞의 앱이 아직 닫히는 중일 수 있어 이름을 매번 새로 짓는다. */
 export function openMergeApp(): MergeApp {
-  const second: FirebaseApp = initializeApp(env.firebase, MERGE_APP);
+  const second: FirebaseApp = initializeApp(env.firebase, `${MERGE_APP}${Date.now()}-${++opened}`);
   const secondAuth = initializeAuth(second, { persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver });
   const secondDb = getFirestore(second);
   connectEmulators(secondAuth, secondDb);

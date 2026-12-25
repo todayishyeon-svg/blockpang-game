@@ -44,7 +44,7 @@ vi.mock('firebase/auth', async (original) => {
   return {
     // Node용 SDK에는 로그인 창을 여는 기능이 없다.
     ...real, GoogleAuthProvider, browserPopupRedirectResolver: undefined,
-    signInWithPopup: async (auth: import('firebase/auth').Auth) => real.signInWithCredential(auth, chosen(`signIn ${auth.app.name}`)),
+    signInWithPopup: async (auth: import('firebase/auth').Auth) => real.signInWithCredential(auth, chosen(`signIn ${auth.app.name.replace(/^merge-.*/, 'merge')}`)),
     linkWithPopup: async (user: User) => real.linkWithCredential(user, chosen('link')),
     reauthenticateWithPopup: async (user: User) => real.reauthenticateWithCredential(user, chosen('again')),
     deleteUser: async (user: User) => { if (world.cut === 'no account') throw Object.assign(new Error('비밀 내용'), { code: 'auth/network-request-failed' }); await real.deleteUser(user); await done('account'); },
@@ -62,7 +62,7 @@ vi.mock('firebase/firestore/lite', async (original) => {
         transaction.delete = (ref) => { deleted = true; return remove(ref); };
         return work(transaction);
       });
-      if (db.app.name === 'merge') await done('merge');
+      if (db.app.name.startsWith('merge-')) await done('merge');
       if (deleted) await done('guest save');
       return result;
     },
@@ -101,7 +101,7 @@ async function launch(saved: User | null = null) {
     loaded?.stop();
     loaded = uid === undefined ? undefined : save.loadSave(uid);
   };
-  const offs = [auth.subscribeAuth(follow), auth.watchAuth()];
+  const offs = [link.watchLink(), auth.subscribeAuth(follow), auth.watchAuth()];
   await vi.waitFor(() => expect(auth.getAuthState().status).not.toBe('checking'));
   await loaded?.synced;
   return {
@@ -289,6 +289,51 @@ describe('이미 쓰는 계정', () => {
     expect(app.uid()).toBe(guest);
     await app.mergeNow();
     await expectMerged(guest, google);
+  });
+});
+
+describe('다른 탭과 다음 계정', () => {
+  const signedOut = async () => { await app.primary.signOut(); await vi.waitFor(() => expect(app.uid()).toBeNull()); };
+  const newGuest = async () => { await app.startAsGuest(); await vi.waitFor(() => expect(app.uid()).not.toBeNull()); await app.synced(); };
+
+  it('비교하는 중에 다른 탭에서 로그아웃하면 비교 화면과 Google 로그인이 다음 게스트에 남지 않는다', async () => {
+    const { google } = await prepare();
+    await toCompare();
+    // 다른 탭의 로그아웃은 onAuthStateChanged로만 들어온다.
+    await signedOut();
+    expect(app.getLinkState()).toMatchObject({ phase: 'offer', busy: false, mine: null, theirs: null });
+    await vi.waitFor(() => expect(getApps()).toHaveLength(1));
+    await newGuest();
+    await app.mergeNow();
+    expect(await stored(google)).toMatchObject(THEIRS);
+  });
+
+  it('합친 뒤 로그아웃하고 새 게스트로 시작하면 완료 화면이 남지 않는다', async () => {
+    await prepare();
+    await toCompare();
+    await app.mergeNow();
+    expect(app.getLinkState().phase).toBe('merged');
+    await signedOut();
+    await newGuest();
+    expect(app.getLinkState().phase).toBe('offer');
+  });
+
+  it('다른 탭에서 취소했으면 합치지 않는다', async () => {
+    const { guest, google } = await prepare();
+    await toCompare();
+    app.localPendingMerge.remove();
+    await app.mergeNow();
+    expect(app.getLinkState()).toMatchObject({ phase: 'offer', notice: '다른 창에서 합치기를 취소했어요' });
+    expect(app.uid()).toBe(guest);
+    expect(await stored(google)).toMatchObject(THEIRS);
+  });
+
+  it('비교하다가 나가서 더 놀고 돌아오면 이 기기의 기록이 새 값이다', async () => {
+    await prepare();
+    await toCompare();
+    await app.finishRun({ runId: 'later', stage: 2, cleared: true, score: 4500, stars: 3 });
+    app.resumeLink();
+    expect(app.getLinkState()).toMatchObject({ phase: 'compare', mine: { stages: { 1: { best: 2500 }, 2: { best: 4500 } } } });
   });
 });
 

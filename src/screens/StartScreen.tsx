@@ -51,7 +51,8 @@ export function StartScreen() {
       {pending && <p role="status" className="notice start-merge">기록 합치기를 마저 해 주세요.<br />Google로 계속하면 이어서 합쳐요</p>}
       {blocked && <PopupBlocked />}
       {notice && <p role="alert" className="alert">{notice.message}</p>}
-      <Button look="primary" className="start-guest" disabled={starting === 'guest'} onClick={() => void start('guest')}>{starting === 'guest' ? '시작하는 중이에요' : '게스트로 시작'}</Button>
+      {/* 로그인 창이 다른 창 뒤에 숨으면 다시 열 수 있게 Google 버튼은 끄지 않는다. */}
+      <Button look="primary" className="start-guest" disabled={starting !== null} onClick={() => void start('guest')}>{starting === 'guest' ? '시작하는 중이에요' : '게스트로 시작'}</Button>
       {isInApp()
         ? <OpenInBrowser showToast={showToast} />
         : <GoogleButton className="start-google" disabled={starting === 'guest'} onClick={() => void start('google')}>{blocked ? '다시 시도' : 'Google로 계속하기'}</GoogleButton>}

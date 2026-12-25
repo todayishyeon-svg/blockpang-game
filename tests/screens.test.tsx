@@ -16,7 +16,7 @@ import { items, saveOf } from './save.helpers';
 const server = vi.hoisted(() => ({
   user: undefined as { uid: string; isAnonymous: boolean } | null | undefined,
   docs: new Map<string, Record<string, unknown>>(), fail: new Map<string, string>(), log: [] as string[], made: 0,
-  hang: false, gate: null as Promise<void> | null, heard: new Set<(user: unknown) => void>(),
+  hang: false, window: null as Promise<unknown> | null, gate: null as Promise<void> | null, heard: new Set<(user: unknown) => void>(),
   /** 로그인 창에서 고를 계정. 창을 연 순서는 log에 남는다. */
   google: { uid: 'google', isAnonymous: false }, taken: false,
 }));
@@ -31,7 +31,7 @@ vi.mock('../src/services/firebase', () => ({
 }));
 vi.mock('firebase/auth', () => ({
   GoogleAuthProvider: class { setCustomParameters() {} static credentialFromError() { return null; } },
-  signInWithPopup: async (auth: unknown) => { server.log.push('popup'); attempt('popup'); if (auth !== 'merge') emit(server.google); return { user: server.google }; },
+  signInWithPopup: async (auth: unknown) => { server.log.push('popup'); attempt('popup'); if (server.window) await server.window; if (auth !== 'merge') emit(server.google); return { user: server.google }; },
   linkWithPopup: async (user: { uid: string }) => {
     server.log.push('popup'); attempt('popup');
     if (server.taken) throw Object.assign(new Error('비밀 내용'), { code: 'auth/credential-already-in-use' });
@@ -168,7 +168,7 @@ const READ_FAILED = '기록을 불러오지 못했어요. 다시 시도해 주�
 
 beforeEach(() => {
   localStorage.clear();
-  Object.assign(server, { user: null, made: 0, hang: false, gate: null, log: [], taken: false });
+  Object.assign(server, { user: null, window: null, made: 0, hang: false, gate: null, log: [], taken: false });
   server.docs.clear(); server.fail.clear(); server.heard.clear();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); expect(server.heard.size).toBe(0); });
@@ -914,6 +914,21 @@ describe('계정 연결', () => {
     await press('취소');
     await waitFor(() => expect(where).toBe('/'));
     expect(screen.queryByText('기록 합치기를 마저 해 주세요')).toBeNull();
+  });
+
+  it('로그인 창이 열려 있으면 게스트로 시작할 수 없고, 창을 다시 열어도 합친 화면을 보여 준다', async () => {
+    server.user = null;
+    localStorage.setItem('blockpang:v2:pendingMerge', JSON.stringify({ uid: 'gone', save: saveOf({ stages: cleared(2), replayClears: 2 }) }));
+    let cancel: (error: Error) => void = () => {};
+    server.window = new Promise((_, reject) => { cancel = reject; });
+    await open('/');
+    await press('Google로 계속하기');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '게스트로 시작' }).disabled).toBe(true);
+    server.window = new Promise((done) => setTimeout(done, 50));
+    await press('Google로 계속하기');
+    // 새 창을 열면 SDK가 앞의 창을 취소한다.
+    await act(async () => cancel(Object.assign(new Error('비밀 내용'), { code: 'auth/cancelled-popup-request' })));
+    expect(await screen.findByRole('heading', { name: '기록을 합쳤어요' })).toBeTruthy();
   });
 
   it('로그인이 풀린 채 끊겼으면 시작 화면에서 알리고, Google로 로그인하면 합친다', async () => {

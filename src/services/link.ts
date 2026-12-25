@@ -2,7 +2,7 @@
 import type { AuthCredential, User as FirebaseUser } from 'firebase/auth';
 import { GoogleAuthProvider, signInWithCredential, signInWithPopup } from 'firebase/auth';
 import { doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore/lite';
-import { deleteAccount, getAuthState, googleProvider, linkGoogle, replaceGuest, startWithGoogle } from './auth';
+import { deleteAccount, getAuthState, googleProvider, linkGoogle, replaceGuest, startWithGoogle, subscribeAuth } from './auth';
 import { codeOf, describeError, popupFailure, withTimeout } from './errors';
 import type { MergeApp } from './firebase';
 import { db, openMergeApp } from './firebase';
@@ -57,8 +57,30 @@ function closeOther() {
 /** 화면 상태를 비운다. 연결을 마치고 떠날 때와 로그아웃할 때 부른다. */
 export function resetLink() {
   void closeOther();
-  publish(OFFER);
+  state = OFFER;
+  publish({});
 }
+
+/** 끊긴 합치기가 남은 채로 Google 로그인 창을 열어 둔 동안의 로그인 */
+let login: { work: Promise<void>; resuming: boolean } | null = null;
+
+/**
+ * 로그인한 계정을 따라간다. 다른 탭의 로그아웃이나 늦게 끝난 계정 삭제도 여기로 온다.
+ * 앞사람의 비교 화면과 Google 로그인이 다음 계정에 남지 않게 비운다. 돌려준 함수로 해제한다.
+ */
+export function watchLink(): () => void {
+  let owner = getAuthState().user?.uid;
+  return subscribeAuth(() => {
+    const { user } = getAuthState();
+    if (user?.uid === owner) return;
+    owner = user?.uid;
+    if (user && !user.guest && login?.resuming) return publish({ ...OFFER, phase: 'merged' });
+    // 합치면서 이 창의 계정을 바꾸는 중이면 mergeNow가 마무리한다.
+    if (user && state.busy) return;
+    if (state !== OFFER) resetLink();
+  });
+}
+const isStill = (uid: string) => getAuthState().user?.uid === uid;
 
 /** 연결 버튼을 누른 즉시 부른다. 로그인 창을 열기 전에 기다리는 일이 없어야 브라우저가 막지 않는다. */
 export async function startLink(): Promise<void> {
@@ -70,24 +92,30 @@ export async function startLink(): Promise<void> {
   try {
     await linkGoogle();
   } catch (error) {
+    if (!isStill(user.uid)) return;
     if (codeOf(error) === 'auth/credential-already-in-use') return openExisting(GoogleAuthProvider.credentialFromError(error as Parameters<typeof GoogleAuthProvider.credentialFromError>[0]));
     // 전에 끊긴 합치기가 있으면 남겨 둔다.
     if (!resuming) localPendingMerge.remove();
     return stop(error, 'link');
   }
+  if (!isStill(user.uid)) return;
   localPendingMerge.remove();
   await saveNow();
-  publish({ ...OFFER, phase: 'linked' });
+  if (isStill(user.uid)) publish({ ...OFFER, phase: 'linked' });
 }
 
 /** 기존 계정을 보조 앱으로 연다. 기본 앱은 아직 게스트다. 인증 정보가 없으면 버튼을 눌러 한 번 더 로그인한다. */
 async function openExisting(credential: AuthCredential | null) {
   await closeOther();
-  other = openMergeApp();
+  const app = openMergeApp();
+  other = app;
   if (!credential) return publish({ phase: 'confirm', busy: false });
   try {
-    target = (await withTimeout(signInWithCredential(other.auth, credential))).user;
+    const { user } = await withTimeout(signInWithCredential(app.auth, credential));
+    if (other !== app) return;
+    target = user;
   } catch {
+    if (other !== app) return;
     // 인증 정보는 한 번만 쓸 수 있거나 금방 만료된다. 직접 로그인하게 한다.
     return publish({ phase: 'confirm', busy: false });
   }
@@ -96,7 +124,14 @@ async function openExisting(credential: AuthCredential | null) {
 
 /** 끊긴 합치기를 다시 시작한다. 로그인 창은 버튼을 누를 때 연다. */
 export function resumeLink() {
-  if (state.busy || state.phase !== 'offer' || !localPendingMerge.read()) return;
+  const { user } = getAuthState();
+  if (state.busy || !user) return;
+  const isOpen = state.phase === 'confirm' || state.phase === 'compare';
+  // 다른 탭에서 취소했다.
+  if (!localPendingMerge.read()) return isOpen ? resetLink() : undefined;
+  // 비교하다가 나가서 더 놀았으면 이 기기의 기록이 달라졌다.
+  if (state.phase === 'compare') return publish({ mine: keepPending(user.uid) });
+  if (state.phase !== 'offer') return;
   other ??= openMergeApp();
   publish({ phase: 'confirm' });
 }
@@ -104,11 +139,14 @@ export function resumeLink() {
 /** "기존 기록 확인하기"를 누른 즉시 부른다. */
 export async function confirmExisting(): Promise<void> {
   if (state.busy) return;
-  other ??= openMergeApp();
+  const app = (other ??= openMergeApp());
   begin();
   try {
-    target ??= (await signInWithPopup(other.auth, googleProvider())).user;
+    const next = target ?? (await signInWithPopup(app.auth, googleProvider())).user;
+    if (other !== app) return;
+    target = next;
   } catch (error) {
+    if (other !== app) return;
     return stop(error, 'compare');
   }
   await readExisting();
@@ -116,13 +154,16 @@ export async function confirmExisting(): Promise<void> {
 
 async function readExisting() {
   const { user } = getAuthState();
-  if (!other || !target || !user) return;
+  const app = other;
+  if (!app || !target || !user) return;
   try {
-    const snapshot = await withTimeout(getDoc(doc(other.db, 'saves', target.uid)));
+    const snapshot = await withTimeout(getDoc(doc(app.db, 'saves', target.uid)));
+    if (other !== app) return;
     const theirs = snapshot.exists() ? parseSave(snapshot.data()) : null;
     if (snapshot.exists() && !theirs) throw new Error('서버 세이브의 형식이 달라요');
     publish({ phase: 'compare', busy: false, theirs, mine: keepPending(user.uid) });
   } catch (error) {
+    if (other !== app) return;
     publish({ phase: 'confirm' });
     stop(error, 'compare');
   }
@@ -142,6 +183,10 @@ export async function cancelMerge(): Promise<void> {
 export async function mergeNow(): Promise<void> {
   const { user } = getAuthState();
   if (state.busy || !other || !target || !user?.guest) return;
+  if (!localPendingMerge.read()) {
+    resetLink();
+    return publish({ notice: '다른 창에서 합치기를 취소했어요' });
+  }
   const { db: otherDb } = other;
   const next = target;
   const mine = keepPending(user.uid);
@@ -180,13 +225,16 @@ export async function mergeNow(): Promise<void> {
 
 /** Google로 시작한다. 끊긴 합치기가 있으면 로그인하면서 합쳐진다. 버튼을 누른 즉시 부른다. */
 export async function signInWithGoogle(): Promise<void> {
-  const resuming = localPendingMerge.read() !== null;
-  const login = startWithGoogle();
-  if (resuming) publish({ ...OFFER, phase: 'merged' });
+  const current = { work: Promise.resolve(), resuming: localPendingMerge.read() !== null };
+  login = current;
+  current.work = startWithGoogle();
   try {
-    await login;
+    await current.work;
   } catch (error) {
-    publish(OFFER);
+    // 창을 다시 열면 앞의 창은 취소된다. 새 창의 결과를 따른다.
+    if (login && login !== current) return login.work;
     throw error;
+  } finally {
+    if (login === current) login = null;
   }
 }

@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { NoticeButton } from '../components/SaveNotice';
 import { Splash } from '../components/Splash';
 import { watchAuth } from '../services/auth';
+import { watchLink } from '../services/link';
 import { loadSave } from '../services/save';
 import type { GameContext, StageContext } from './hooks';
 import { useAuth, useGame, useSave } from './hooks';
@@ -11,7 +12,10 @@ import { isOpen, parseStageId } from './progress';
 
 /** 모든 화면의 바깥. 로그인 상태를 듣고, 다음 화면을 내려받는 동안 알려 준다. */
 export function Root() {
-  useEffect(watchAuth, []);
+  useEffect(() => {
+    const offs = [watchLink(), watchAuth()];
+    return () => offs.forEach((off) => off());
+  }, []);
   const loading = useNavigation().state === 'loading';
   return <><Outlet />{loading && <div role="status" className="route-loading">불러오는 중이에요</div>}</>;
 }

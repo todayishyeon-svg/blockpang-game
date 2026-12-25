@@ -240,6 +240,14 @@ describe('finishRun', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('다른 탭이 미전송으로 남긴 기록을 보내지 못하면 미전송이라고 알린다', async () => {
+    const app = await open();
+    await app.loadSave('me').synced;
+    const local = JSON.parse(app.storage.data.get('blockpang:v2:me:save')!);
+    app.storage.data.set('blockpang:v2:me:save', JSON.stringify({ ...local, save: { ...local.save, replayClears: 3 }, pending: true }));
+    server.error = 'unavailable';
+    expect(await app.flush()).toMatchObject({ pending: true });
+  });
   it('다시 보내지 않아도 늦은 성공이 미전송 표시를 지운다', async () => {
     const app = await open();
     await app.loadSave('me').synced;

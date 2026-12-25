@@ -138,7 +138,8 @@ function sync(owner: string, action: 'read' | 'save'): Promise<SaveState> {
     const local = localSave(owner).read();
     // 앞 요청이 이 판까지 함께 저장했으면 실패해도 알릴 것이 없다.
     const failed = error !== undefined && (action === 'read' || local?.pending);
-    publish(owner, { syncing: false, notice: failed ? describeError(error, action, canPersist() && local !== null) : null });
+    // 다른 탭이 미전송으로 남긴 기록도 알아야 로그아웃하기 전에 경고할 수 있다.
+    publish(owner, { syncing: false, pending: local?.pending ?? state.pending, notice: failed ? describeError(error, action, canPersist() && local !== null) : null });
     return state;
   };
   const current = { owner, sent, done: withTimeout(work).then(() => finish(), (error: unknown) => finish(error ?? new Error())) };
