@@ -30,6 +30,10 @@ it('정해진 이름으로 저장하고 그대로 읽는다', () => {
   expect(local.localPendingMerge.read()).toEqual({ uid: 'u1', save: saveOf() });
   expect(local.localSettings.read()).toEqual({ bgm: true, sfx: false, vibration: true });
   expect(local.localRankings.read()).toEqual({ savedAt: 5, rows: [row], mine: null });
+  for (const mine of [{ uid: 9, total: 1, rank: 1 }, { uid: 'u1', total: 1, rank: 0 }, 'x']) {
+    storage.data.set('blockpang:v2:rankings', JSON.stringify({ savedAt: 5, rows: [], mine }));
+    expect(local.localRankings.read()).toBeNull();
+  }
   expect(local.localSave('u2').read()).toBeNull();
   local.localSave('u1').remove();
   expect(local.localSave('u1').read()).toBeNull();

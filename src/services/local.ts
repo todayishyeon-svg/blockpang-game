@@ -169,8 +169,9 @@ function parseRankings(value: unknown): RankingCache | null {
       ? { id, nickname, totalScore, clearedStages, comment, isSample, updatedAt } : null;
   });
   const { mine } = value;
-  const known = isRecord(mine) && typeof mine.uid === 'string' && isCount(mine.total) && isCount(mine.rank) ? { uid: mine.uid, total: mine.total, rank: mine.rank } : null;
-  return rows.every((row) => row !== null) ? { savedAt: value.savedAt, rows, mine: known } : null;
+  const known = isRecord(mine) && typeof mine.uid === 'string' && isCount(mine.total) && isCount(mine.rank) && mine.rank > 0 ? { uid: mine.uid, total: mine.total, rank: mine.rank } : null;
+  // 한 군데라도 망가졌으면 통째로 버리고 새로 읽는다.
+  return rows.every((row) => row !== null) && (known || mine === null) ? { savedAt: value.savedAt, rows, mine: known } : null;
 }
 
 /** 랭킹에 보이는 소감. pending이면 아직 서버에 보내지 않았다. 게스트의 소감은 계정을 연결할 때까지 pending이다. */

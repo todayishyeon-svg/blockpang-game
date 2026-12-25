@@ -1250,6 +1250,16 @@ describe('랭킹', () => {
     await reportOn('넷 기록 메뉴', '욕설');
     expect(await screen.findByText('이미 신고했어요')).toBeTruthy();
   });
+
+  it('신고하기를 아주 빠르게 두 번 눌러도 한 번만 보낸다', async () => {
+    await open('/ranking');
+    await user.click(await screen.findByRole('button', { name: '넷 기록 메뉴' }));
+    await press('광고', 'radio');
+    const button = dialog().getByRole<HTMLButtonElement>('button', { name: '신고하기' });
+    act(() => { button.click(); button.click(); });
+    expect(await screen.findByText('신고했어요. 확인하고 처리할게요')).toBeTruthy();
+    expect(screen.queryByText('이미 신고했어요')).toBeNull();
+  });
 });
 
 describe('소감과 공유', () => {
@@ -1269,6 +1279,28 @@ describe('소감과 공유', () => {
     expect(server.docs.get('rankings/me')).toMatchObject({ comment: '무지개 최고', totalScore: 3050 });
     await reload();
     expect(input().value).toBe('무지개 최고');
+  });
+
+  it('칸을 벗어나지 않고 새로고침해도 남는다', async () => {
+    await result();
+    await user.type(input(), '새로고침 직전');
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    hidden.mockRestore();
+    await reload();
+    expect(input().value).toBe('새로고침 직전');
+  });
+
+  it('보내지 못한 소감은 고치지 않고 Enter만 눌러도 다시 보내고, 저장했다고 알린다', async () => {
+    await result();
+    server.fail.set('get saves/me', 'unavailable');
+    await user.type(input(), '다시 보내기{Enter}');
+    expect(await screen.findByText(/이 기기에 저장했어요/)).toBeTruthy();
+    expect(server.docs.get('rankings/me')?.comment ?? '').toBe('');
+    server.fail.clear();
+    await user.type(input(), '{Enter}');
+    expect(await screen.findByText('소감을 랭킹에 저장했어요')).toBeTruthy();
+    expect(server.docs.get('rankings/me')).toMatchObject({ comment: '다시 보내기' });
   });
 
   it('쓸 수 없는 글은 걸린 말을 보여 주지 않고 알리며, 저장하지 않는다', async () => {

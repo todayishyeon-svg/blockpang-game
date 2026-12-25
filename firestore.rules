@@ -105,7 +105,11 @@ service cloud.firestore {
       allow delete: if isOwner(uid) && (resource == null || resource.data.hidden == false);
     }
 
-    // 내가 아니고 랭킹에 있는 사람만 신고할 수 있다.
+    // 내가 아니고, 랭킹에 보이는 실제 사람만 신고할 수 있다.
+    function visible(target) {
+      let row = get(/databases/$(db)/documents/rankings/$(target)).data;
+      return row.hidden == false && row.isSample == false;
+    }
     match /reports/{id} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['from', 'target', 'reason', 'createdAt'])
@@ -115,7 +119,7 @@ service cloud.firestore {
         && id == request.auth.uid + '_' + request.resource.data.target
         && request.resource.data.createdAt == request.time
         && request.resource.data.target != request.auth.uid
-        && exists(/databases/$(db)/documents/rankings/$(request.resource.data.target));
+        && visible(request.resource.data.target);
     }
   }
 }

@@ -101,4 +101,8 @@ it('신고 네 가지 이유가 규칙을 통과하고, 두 번째와 사라진 
   expect(await me.reportRanking('me', 'ghost', 'spam')).toBe('gone');
   await rank('b', 100, { hidden: true });
   expect(await me.reportRanking('me', 'b', 'spam')).toBe('gone');
+  // 신고한 적이 없어도 이미 숨긴 기록은 받지 않는다.
+  await rank('e', 100, { hidden: true });
+  expect(await me.reportRanking('me', 'e', 'spam')).toBe('gone');
+  expect(await read('reports/me_e')).toBeUndefined();
 });

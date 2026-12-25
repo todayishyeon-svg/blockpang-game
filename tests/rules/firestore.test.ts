@@ -274,12 +274,16 @@ describe('거부: 신고와 그 밖의 컬렉션', () => {
   beforeEach(async () => {
     await given('rankings/me', ranking());
     await given('rankings/other', ranking());
+    await given('rankings/hidden', { ...ranking(), hidden: true });
+    await given('rankings/sample', { ...ranking(), isSample: true });
   });
   it.each<[string, string, object]>([
     ['남의 이름으로 신고', 'other_me', { from: 'other', target: 'me' }],
     ['내 문서 이름에 남의 이름', 'me_other', { from: 'other' }],
     ['나를 신고', 'me_me', { target: 'me' }],
     ['랭킹에 없는 사람', 'me_ghost', { target: 'ghost' }],
+    ['관리자가 숨긴 사람', 'me_hidden', { target: 'hidden' }],
+    ['예시 기록', 'me_sample', { target: 'sample' }],
     ['빈 대상', 'me_', { target: '' }],
     ['다른 컬렉션을 가리키는 대상', 'me_other', { target: 'other/x/y' }],
     ['규칙에 맞지 않는 문서 이름', 'free', {}],

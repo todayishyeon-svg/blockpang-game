@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
 import { REPORT_FAILED } from '../services/errors';
@@ -13,14 +13,18 @@ export function ReportSheet({ me, row, onClose, onDone }: { me: string; row: Ran
   const [reason, setReason] = useState<Reason | null>(null);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
+  // 버튼이 꺼지기 전에 두 번 눌러도 한 번만 보낸다.
+  const sending = useRef(false);
 
   const send = async () => {
-    if (!reason) return;
+    if (!reason || sending.current) return;
+    sending.current = true;
     setWorking(true);
     setFailed(false);
     try {
       onDone(TOLD[await reportRanking(me, row.id, reason)]);
     } catch {
+      sending.current = false;
       setFailed(true);
       setWorking(false);
     }

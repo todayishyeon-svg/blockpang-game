@@ -236,7 +236,8 @@ export async function renameSave(nickname: string): Promise<SaveState> {
 export async function saveComment(text: string): Promise<SaveState> {
   if (uid === null) throw new Error('loadSave를 먼저 불러야 해요');
   if (text.length > COMMENT_MAX || textProblem(text)) throw new RangeError('소감의 형식이 잘못됐어요');
-  if ((localComment(uid).read()?.text ?? '') === text) return state;
+  const kept = localComment(uid).read();
+  if ((kept?.text ?? '') === text && !(kept?.pending && isLinked(uid))) return state;
   localComment(uid).write({ text, pending: true });
   const local = localSave(uid).read();
   if (!isLinked(uid) || !local) return state;
