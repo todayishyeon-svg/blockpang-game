@@ -1,11 +1,11 @@
-import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore/lite';
 import type { Notice } from './errors';
 import { describeError, withTimeout } from './errors';
 import { db } from './firebase';
 import type { LocalSave } from './local';
 import { canPersist, localSave } from './local';
-import type { RunResult, Save } from './saveData';
-import { addRun, isNickname, isRunResult, mergeSaves, newSave, parseSave, sameSave } from './saveData';
+import type { ItemCount, RunResult, Save } from './saveData';
+import { addRun, addUsed, isNickname, isRunResult, mergeSaves, newSave, parseSave, sameSave } from './saveData';
 
 export { coinsOf, mergeSaves } from './saveData';
 export type { ItemCount, Progress, RunResult, Save } from './saveData';
@@ -26,6 +26,8 @@ let stopCurrent: (() => void) | null = null;
 const listeners = new Set<() => void>();
 
 export const getSaveState = () => state;
+/** 지금 세이브를 보고 있는 계정 */
+export const currentOwner = () => uid;
 export function subscribeSave(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -44,8 +46,11 @@ function combine(local: LocalSave, server: Save): Save {
   return { version: 1, nickname, ...mergeSaves(local.save, server) };
 }
 
-/** 서버의 세이브를 읽어 합친 뒤 달라진 것이 있을 때만 쓴다. 저장된 값을 돌려준다. */
-function writeServer(owner: string, fresh: Save): Promise<Save> {
+/** 합친 세이브를 받아 저장할 값을 정한다. write가 false여도 보내지 못한 기록이 있으면 쓴다. */
+type Change = (merged: Save) => { save: Save; write: boolean };
+
+/** 서버의 세이브를 읽어 합친 뒤 보내지 못한 것이 있을 때만 쓴다. 합친 값을 돌려준다. */
+function writeServer(owner: string, fresh: Save, change?: Change): Promise<Save> {
   const ref = doc(db, 'saves', owner);
   const sentAt = epoch;
   return runTransaction(db, async (transaction) => {
@@ -57,8 +62,10 @@ function writeServer(owner: string, fresh: Save): Promise<Save> {
     // 다시 시도할 때마다 이 기기의 최신 기록을 읽는다.
     const local = localSave(owner).read();
     const merged = server ? (local ? combine(local, server) : server) : (local?.save ?? fresh);
-    if (!server || !sameSave(server, merged)) transaction.set(ref, { ...merged, updatedAt: serverTimestamp() });
-    return merged;
+    // 하던 판에서 쓴 아이템은 미전송 표시가 없다. 판이 끝날 때 보낸다.
+    const { save, write } = change?.(merged) ?? { save: merged, write: false };
+    if (write || !server || (local?.pending === true && !sameSave(server, save))) transaction.set(ref, { ...save, updatedAt: serverTimestamp() });
+    return save;
   });
 }
 
@@ -88,7 +95,7 @@ function applyServer(owner: string, order: number, sentAt: number, server: Save)
   const slot = localSave(owner);
   const local = slot.read();
   const save = local ? combine(local, server) : server;
-  const pending = !sameSave(save, server);
+  const pending = local?.pending === true && !sameSave(save, server);
   slot.write({ save, pending, runId: local?.runId ?? null, tempName: false });
   publish(owner, { save, pending, ...(pending ? {} : { notice: null }) });
 }
@@ -114,6 +121,25 @@ function sync(owner: string, action: 'read' | 'save'): Promise<SaveState> {
   const current = { owner, sent, done: withTimeout(work).then(() => finish(), (error: unknown) => finish(error ?? new Error())) };
   active = current;
   return current.done;
+}
+
+/** 구매처럼 서버에서 먼저 정해야 하는 변경. 저장에 성공한 뒤에만 이 기기에 반영한다. 실패하면 예외를 던지고 미전송으로 남기지 않는다. */
+export async function transactSave(change: Change, owner: string): Promise<void> {
+  const sentAt = epoch;
+  const server = await writeServer(owner, newSave(), change);
+  applyServer(owner, ++started, sentAt, server);
+}
+
+/** 쓴 아이템을 이 기기의 세이브에 바로 더한다. 서버에는 판이 끝날 때 보낸다. */
+export function spendItems(spent: Partial<ItemCount>) {
+  if (uid === null) return;
+  const slot = localSave(uid);
+  const local = slot.read();
+  if (!local) return;
+  const save = addUsed(local.save, spent);
+  if (sameSave(save, local.save)) return;
+  slot.write({ ...local, save });
+  publish(uid, { save });
 }
 
 export interface LoadedSave {
@@ -176,7 +202,7 @@ export async function finishRun(result: RunResult): Promise<SaveState> {
   const local = slot.read() ?? { save: newSave(), pending: false, runId: null, tempName: true };
   if (local.runId !== result.runId) {
     const save = addRun(local.save, result);
-    const pending = local.pending || !sameSave(save, local.save);
+    const pending = local.pending || result.usedItem === true || !sameSave(save, local.save);
     slot.write({ ...local, save, pending, runId: result.runId });
     publish(uid, { save, pending });
   }

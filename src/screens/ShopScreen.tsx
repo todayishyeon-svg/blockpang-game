@@ -1,15 +1,18 @@
-import { useLocation, useNavigate } from 'react-router';
-import { usePreview } from '../app/preview';
+import { useState, useSyncExternalStore } from 'react';
+import { useLocation } from 'react-router';
+import { useGame } from '../app/hooks';
 import { ITEMS, UI } from '../assets';
 import { Button } from '../components/Button';
 import { Frame } from '../components/Frame';
-import { CoinAmount, SampleTag, ScreenHeader } from '../components/parts';
-import { StatusCard } from '../components/StatusCard';
+import { CoinAmount, ScreenHeader } from '../components/parts';
+import { SaveNotice } from '../components/SaveNotice';
 import { useToast } from '../components/Toast';
-import { SAMPLE_WALLET } from '../data/samples';
-import { READ_FAILED } from '../services/errors';
+import { BUY_FAILED, BUY_UNKNOWN } from '../services/errors';
 import type { ItemCount } from '../services/save';
-import { PRICES, noItems } from '../services/saveData';
+import { coinsOf } from '../services/save';
+import { PRICES } from '../services/saveData';
+import type { Outcome } from '../services/shop';
+import { buy, getShopState, recheck, subscribeShop } from '../services/shop';
 import './ShopScreen.css';
 
 const GOODS: { item: keyof ItemCount; name: string; lines: [string, string] }[] = [
@@ -18,38 +21,49 @@ const GOODS: { item: keyof ItemCount; name: string; lines: [string, string] }[] 
   { item: 'moves', name: '이동 +3', lines: ['목표를 못 채웠을 때 3번 더', '한 판에 1번 쓸 수 있어요'] },
 ];
 
-/** S9 상점. 구매는 9단계에서 연결하고, 지금은 예시 값을 보여 준다. */
+/** S9 상점. 코인과 개수는 구매가 서버에 저장된 뒤에만 바뀐다. */
 export function ShopScreen() {
-  const preview = usePreview();
-  const navigate = useNavigate();
-  const wallet = preview === 'empty' ? { coins: 0, ...noItems() } : SAMPLE_WALLET;
+  const { uid, save } = useGame();
+  const coins = coinsOf(save);
   const from = (useLocation().state as { from?: string } | null)?.from;
   const { toast, showToast } = useToast(44);
-  const ready = preview !== 'loading' && preview !== 'fail';
+  const shop = useSyncExternalStore(subscribeShop, getShopState);
+  const phase = shop.owner === uid ? shop.phase : 'idle';
+  const [failed, setFailed] = useState(false);
+
+  const settle = async (item: keyof ItemCount, work: Promise<Outcome | null>) => {
+    setFailed(false);
+    const outcome = await work;
+    if (outcome === 'failed') setFailed(true);
+    if (outcome === 'bought') showToast(`${GOODS.find((goods) => goods.item === item)!.name} 1개를 샀어요`);
+  };
 
   return (
     <Frame rays={{ size: 800, top: -200, opacity: 0.35 }}>
-      <ScreenHeader title="상점" backTo={from}><div role="group" aria-label="가진 코인" className="chip"><CoinAmount coins={wallet.coins} /><SampleTag /></div></ScreenHeader>
+      <ScreenHeader title="상점" backTo={from}><div role="group" aria-label="가진 코인" className="chip"><CoinAmount coins={coins} /></div></ScreenHeader>
       <div className="scroll shop">
-        {preview === 'loading' && <StatusCard />}
-        {preview === 'fail' && <StatusCard failed={READ_FAILED}><Button look="primary" onClick={() => navigate('/shop', { replace: true, state: { from } })}>다시 시도</Button></StatusCard>}
-        {preview === 'buyfail' && <p role="alert" className="alert">구매하지 못했어요. 코인은 그대로예요</p>}
-        {ready && GOODS.map(({ item, name, lines }) => {
+        {failed && phase === 'idle' && <p role="alert" className="alert">{BUY_FAILED}</p>}
+        {phase === 'checking' && <p role="status" className="notice">답이 늦어지고 있어요. 구매했는지 확인하는 중이에요</p>}
+        {phase === 'unknown' && <div role="alert" className="notice"><span>{BUY_UNKNOWN}</span><Button onClick={() => void settle(shop.item!, recheck())}>다시 확인</Button></div>}
+        <SaveNotice />
+        {GOODS.map(({ item, name, lines }) => {
           const price = PRICES[item];
-          const lack = price - wallet.coins;
+          const lack = price - coins;
           return (
             <section key={item} aria-label={name} className="card shop-item">
               <div className="shop-info">
                 <div className="shop-picture"><img src={ITEMS[item]} alt="" width={68} height={68} /></div>
                 <div>
-                  <div className="shop-name"><h2 className="jua">{name}</h2><span>{wallet[item]}개 있음</span></div>
+                  <div className="shop-name"><h2 className="jua">{name}</h2><span>{save.bought[item] - save.used[item]}개 있음</span></div>
                   <p className="soft">{lines[0]}<br />{lines[1]}</p>
                 </div>
               </div>
               {lack > 0 ? (
                 <button type="button" disabled className="shop-lack jua"><img src={UI.coin} alt="" width={26} height={26} /><span>{price}</span><small>{lack}코인 모자라요</small></button>
               ) : (
-                <Button look="primary" aria-label={`${name}, ${price}코인에 사기`} onClick={() => showToast('구매는 9단계에서 연결해요')}><img src={UI.coin} alt="" width={26} height={26} /><span>{price}</span><span>사기</span></Button>
+                <Button look="primary" aria-label={`${name}, ${price}코인에 사기`} aria-disabled={phase !== 'idle'} onClick={() => void settle(item, buy(item))}>
+                  <img src={UI.coin} alt="" width={26} height={26} /><span>{price}</span><span>{phase === 'buying' && shop.item === item ? '사는 중' : '사기'}</span>
+                </Button>
               )}
             </section>
           );

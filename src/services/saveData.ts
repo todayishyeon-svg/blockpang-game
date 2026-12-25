@@ -11,7 +11,7 @@ export interface Progress {
 /** 서버의 saves/{uid}에서 updatedAt을 뺀 값 */
 export interface Save extends Progress { version: 1; nickname: string }
 
-/** firestore.rules의 상한과 같아야 한다. 넘으면 서버가 저장을 거절한다. */
+/** firestore.rules의 값과 같아야 한다. 넘으면 서버가 저장을 거절한다. */
 export const MAX_SCORE = 15_000;
 export const MAX_CLEARS = 10_000;
 export const LAST_STAGE = 10;
@@ -21,7 +21,7 @@ const ITEMS = ['hammer', 'shuffle', 'moves'] as const;
 const STAGE_IDS = Array.from({ length: LAST_STAGE }, (_, i) => String(i + 1));
 
 const eachItem = (value: (item: keyof ItemCount) => number): ItemCount => ({ hammer: value('hammer'), shuffle: value('shuffle'), moves: value('moves') });
-export const noItems = () => eachItem(() => 0);
+const noItems = () => eachItem(() => 0);
 const spentOn = (bought: ItemCount) => ITEMS.reduce((sum, item) => sum + PRICES[item] * bought[item], 0);
 
 /** 잔액은 저장하지 않고 늘 이 식으로 계산한다. */
@@ -93,25 +93,27 @@ export interface RunResult {
   cleared: boolean;
   score: number;
   stars: 0 | 1 | 2 | 3;
-  /** 이 판에서 쓴 아이템. 실패한 판도 센다. */
-  used?: ItemCount;
+  /** 이 판에서 아이템을 썼는지. 개수는 쓸 때 이미 세이브에 더했고, 판이 끝나면 서버에 보낸다. */
+  usedItem?: boolean;
 }
 
 export function isRunResult(value: unknown): value is RunResult {
   if (!isRecord(value) || typeof value.cleared !== 'boolean') return false;
-  const { runId, stage, cleared, score, stars, used } = value;
+  const { runId, stage, cleared, score, stars, usedItem } = value;
   // 깬 판에는 별이 하나 이상 있다.
   return typeof runId === 'string' && runId !== '' && isCount(stage, LAST_STAGE) && stage > 0 && isCount(score) && isCount(stars, 3) && (!cleared || stars > 0)
-    && (used === undefined || parseItems(used) !== null);
+    && (usedItem === undefined || typeof usedItem === 'boolean');
 }
 
+/** 쓴 아이템을 더한다. 산 개수를 넘지 않는다. */
+export const addUsed = (save: Save, spent: Partial<ItemCount>): Save => ({ ...save, used: eachItem((item) => Math.min(save.bought[item], save.used[item] + (spent[item] ?? 0))) });
+
 /** 끝난 판을 세이브에 더한다. 서버가 거절하지 않게 상한에서 멈춘다. */
-export function addRun(save: Save, { stage, cleared, score, stars, used = noItems() }: RunResult): Save {
-  const next: Save = { ...save, used: eachItem((item) => Math.min(save.bought[item], save.used[item] + used[item])) };
-  if (!cleared) return next;
+export function addRun(save: Save, { stage, cleared, score, stars }: RunResult): Save {
+  if (!cleared) return save;
   const old = save.stages[stage] ?? { best: 0, stars: 0 };
   return {
-    ...next, replayClears: Math.min(MAX_CLEARS, save.replayClears + 1),
+    ...save, replayClears: Math.min(MAX_CLEARS, save.replayClears + 1),
     stages: { ...save.stages, [stage]: { best: Math.max(old.best, Math.min(MAX_SCORE, score)), stars: Math.max(old.stars, stars) as StageBest['stars'] } },
   };
 }

@@ -1,4 +1,4 @@
-/** 랭킹(11단계)과 상점(9단계)을 연결하기 전까지 화면에 보이는 예시 값이다. */
+/** 랭킹(11단계)을 연결하기 전까지 화면에 보이는 예시 값이다. */
 export interface RankingRow { rank: number; name: string; comment: string; score: number }
 
 export const SAMPLE_RANKING: RankingRow[] = [
@@ -13,5 +13,3 @@ export const SAMPLE_RANKING: RankingRow[] = [
   { rank: 9, name: '마지막한수', comment: '이동 1번 남기고 성공', score: 318450 },
   { rank: 10, name: '초록세모', comment: '삼각형이 제일 좋아', score: 301000 },
 ];
-
-export const SAMPLE_WALLET = { coins: 320, hammer: 2, shuffle: 1, moves: 1 };

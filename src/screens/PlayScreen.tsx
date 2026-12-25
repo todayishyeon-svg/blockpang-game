@@ -77,7 +77,6 @@ function Play({ onReload }: { onReload: () => void }) {
   const [opened] = useState(() => openRun(uid, stageId));
   const run = useRef(opened);
   const [hud, setHud] = useState<Hud>(() => ({ score: opened.game.score, moves: opened.game.moves, left: goalLeft(opened.game) }));
-  const [used, setUsed] = useState(opened.used);
   const [guide, setGuide] = useState(() => isFirstRun(uid, stageId, save) && opened.game.moves === opened.game.stage.moves);
   const [armed, setArmed] = useState(false);
   const [open, setOpen] = useState<'pause' | 'elsewhere' | Item | null>(null);
@@ -101,12 +100,9 @@ function Play({ onReload }: { onReload: () => void }) {
     if (guide) localGuideSeen(uid).write(true);
     setGuide(false);
     setArmed(false);
-    // 끝난 판의 아이템은 세이브에 이미 반영됐다. 여기서 또 빼지 않는다.
-    setUsed(game.status === 'playing' ? nowUsed : { hammer: 0, shuffle: 0 });
   };
   const restart = () => {
     run.current = restartRun(uid, stageId);
-    setUsed(run.current.used);
     setArmed(false);
     bus.emit('game:start', start());
     setOpen(null);
@@ -115,7 +111,7 @@ function Play({ onReload }: { onReload: () => void }) {
     dropRun(uid);
     navigate('/', { replace: true });
   };
-  const owned = (item: Item) => Math.max(0, save.bought[item] - save.used[item] - used[item]);
+  const owned = (item: Item) => save.bought[item] - save.used[item];
   const pickItem = (item: Item) => {
     if (owned(item) < 1) return setOpen(item);
     if (item === 'hammer') setArmed(!armed);

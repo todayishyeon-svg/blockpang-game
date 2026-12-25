@@ -4,7 +4,7 @@ import { addMoves, createGame } from '../game/rules';
 import type { RunReward, RunStatus, Session } from '../services/local';
 import { localGuideSeen, localSave, localSession } from '../services/local';
 import type { RunResult, Save } from '../services/save';
-import { finishRun, getSaveState } from '../services/save';
+import { finishRun, getSaveState, spendItems } from '../services/save';
 import { addRun, coinsOf } from '../services/saveData';
 
 const NO_ITEMS = { hammer: 0, shuffle: 0 };
@@ -62,10 +62,10 @@ export const isFirstRun = (uid: string, stageId: number, save: Save) => stageId 
 
 const resultOf = ({ runId, game, used }: Session): RunResult => ({
   runId, stage: game.stage.id, cleared: game.status === 'won', score: game.score, stars: game.stars,
-  used: { ...used, moves: game.movesAdded ? 1 : 0 },
+  usedItem: used.hammer + used.shuffle > 0 || game.movesAdded,
 });
 
-/** 하던 판을 버린다. 그 판에서 쓴 아이템은 세이브에 남긴다. 끝난 판은 이미 반영했으므로 지우기만 한다. */
+/** 하던 판을 버린다. 그 판에서 아이템을 썼으면 쓴 개수를 서버에 보낸다. 끝난 판은 이미 반영했으므로 지우기만 한다. */
 export function dropRun(uid: string) {
   const saved = readRun(uid);
   if (saved?.status === 'playing') void finishRun(resultOf(saved));
@@ -93,9 +93,12 @@ function rewardOf(uid: string, result: RunResult): RunReward {
   };
 }
 
-/** 움직임의 결과가 정해질 때마다 부른다. 끝난 판이면 세이브에도 반영한다. 다른 탭이 바꾼 판이면 저장하지 않고 null을 돌려준다. */
+/** 움직임의 결과가 정해질 때마다 부른다. 새로 쓴 아이템과 판을 함께 저장하고, 끝난 판이면 세이브에도 반영한다. 다른 탭이 바꾼 판이면 저장하지 않고 null을 돌려준다. */
 export function keepRun(uid: string, run: Session): Session | null {
-  if (!isMine(uid, run)) return null;
+  const before = readRun(uid);
+  if (!before || !isMine(uid, run)) return null;
+  // 아이템을 먼저 뺀다. 여기서 창이 닫혀도 쓴 아이템이 되돌아오지 않는다.
+  spendItems({ hammer: run.used.hammer - before.used.hammer, shuffle: run.used.shuffle - before.used.shuffle });
   const status = STATUS[run.game.status];
   const saved = write(uid, { ...run, status, reward: status === 'cleared' ? rewardOf(uid, resultOf(run)) : null });
   if (status !== 'playing') void finishRun(resultOf(saved));
@@ -105,6 +108,10 @@ export function keepRun(uid: string, run: Session): Session | null {
 /** 실패한 판에 이동 +3을 쓴다. 실패는 이미 반영했으므로 이어지는 판에는 새 번호를 준다. */
 export function continueRun(uid: string) {
   const saved = readRun(uid);
-  const result = saved && addMoves(saved.game);
-  if (result?.ok) write(uid, { ...saved!, runId: newRunId(), status: 'playing', game: result.state, used: NO_ITEMS });
+  const save = localSave(uid).read()?.save;
+  if (!saved || !save || save.bought.moves <= save.used.moves) return;
+  const result = addMoves(saved.game);
+  if (!result.ok) return;
+  spendItems({ moves: 1 });
+  write(uid, { ...saved, runId: newRunId(), status: 'playing', game: result.state, used: NO_ITEMS });
 }

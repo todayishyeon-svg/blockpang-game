@@ -119,7 +119,7 @@ export interface Session {
   rev: number;
   status: RunStatus;
   game: GameState;
-  /** 이 판에서 쓴 아이템. 판이 끝나야 세이브에 더해진다. */
+  /** 이 판에서 쓴 아이템. 세이브의 used에도 쓸 때마다 더한다. */
   used: { hammer: number; shuffle: number };
   /** 깬 판에만 있다. */
   reward: RunReward | null;

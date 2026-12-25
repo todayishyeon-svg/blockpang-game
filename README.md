@@ -50,7 +50,7 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 
 ## 지금 되는 것
 
-게스트로 시작해서 홈, 목표, 성공, 실패, 설정 화면이 실제 로그인과 세이브로 움직여요. 게임판(S4)은 임시 화면이에요. 개발 서버에서만 보이는 버튼이 규칙 엔진으로 대신 두어 줘서 앞뒤 화면을 확인할 수 있어요. 상점과 랭킹은 예시 값이고, Google 연결은 아직 모양만 있어요.
+게스트로 시작해서 게임을 하고, 새로고침해도 하던 판을 이어 하고, 모은 코인으로 상점에서 아이템을 사서 쓸 수 있어요. 랭킹은 예시 값이고, Google 연결은 아직 모양만 있어요.
 
 ## 구조
 
@@ -65,6 +65,7 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 - `src/data/stages.json`: 실제 스테이지 10개. `src/data/stages.ts`가 형식을 검사해서 읽어요.
 - `src/services/save.ts`: 세이브 저장. `loadSave(uid)`, `finishRun(result)`, `flush()`를 쓰고 `subscribeSave`로 바뀐 값을 들어요. 이 기기에 먼저 저장하고, 서버에는 트랜잭션으로 합쳐서 써요.
 - `src/services/saveData.ts`: 세이브 형식, 코인 계산, 합치기. 순수 함수만 있어요.
+- `src/services/shop.ts`: 상점 구매. `buy(item)`은 서버에 저장된 뒤에만 코인을 바꾸고, 8초를 넘으면 서버를 다시 읽어 확인해요. 가격은 `saveData.ts`의 `PRICES`에 있고, 보안 규칙의 값과 같은지 테스트가 확인해요.
 - `src/services/local.ts`: localStorage를 쓰는 유일한 곳. 막히면 메모리로 대신해요.
 - `src/services/errors.ts`: 오류 코드를 화면 문장으로 바꾸고, 8초까지만 기다려요.
 - `firestore.rules`: 보안 규칙. `docs/PRD.md`의 코드와 똑같이 유지해요. 식을 1,000개까지만 계산할 수 있어서, 검사를 더할 때는 `npm run test:rules`로 꼭 확인해요.
@@ -72,4 +73,4 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 - `tools/seed`: 예시 랭킹. 에뮬레이터 주소가 아니면 바로 멈춰요.
 - `src/components/Frame.tsx`: 375×812 디자인을 화면에 맞추는 틀. 모자란 높이를 CSS 변수 `--short`로 줘요.
 
-서버가 없어 생기지 않는 상태는 개발 서버에서 주소로 볼 수 있어요: `/ranking?state=loading|empty|fail`, `/shop?state=loading|empty|fail|buyfail`
+서버가 없어 생기지 않는 상태는 개발 서버에서 주소로 볼 수 있어요: `/ranking?state=loading|empty|fail`

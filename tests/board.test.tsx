@@ -212,6 +212,24 @@ it('점수, 이동, 목표가 그대로면 알리지 않는다', async () => {
   expect(texts.every((text, i) => i === 0 || text !== texts[i - 1])).toBe(true);
 });
 
+it('망치는 칸을 고를 때만 쓰고, 다시 누르면 취소된다. 섞기는 바로 쓴다', async () => {
+  await open();
+  bus.emit('game:use-item', 'hammer');
+  bus.emit('game:use-item', 'hammer');
+  tap(20);
+  tap(20);
+  expect(heard.turns).toEqual([]);
+  bus.emit('game:use-item', 'hammer');
+  expect(heard.turns).toEqual([]);
+  tap(20);
+  expect(heard.turns.at(-1)).toMatchObject({ used: { hammer: 1, shuffle: 0 }, game: { moves: start.game.moves } });
+  await settle();
+  bus.emit('game:use-item', 'shuffle');
+  bus.emit('game:use-item', 'shuffle');
+  expect(heard.turns).toHaveLength(2);
+  expect(heard.turns.at(-1)!.used).toEqual({ hammer: 1, shuffle: 1 });
+});
+
 it('5초 동안 조작이 없으면 두 칸을 흔들고, 누르면 멈춘다', async () => {
   await open();
   const tilted = () => scene.children.list.filter((child) => child.getData('block') && (child as unknown as { angle: number }).angle !== 0).length;

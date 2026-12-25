@@ -2,8 +2,8 @@
 /** 저장 기능을 진짜 Firestore 에뮬레이터와 보안 규칙으로 확인한다. */
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import type { Firestore } from 'firebase/firestore';
-import { doc, getDoc } from 'firebase/firestore';
+import { deleteApp, initializeApp } from 'firebase/app';
+import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore/lite';
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { fakeStorage, items, run, saveOf } from '../save.helpers';
@@ -17,18 +17,24 @@ beforeAll(async () => {
 });
 beforeEach(() => env.clearFirestore());
 afterEach(() => { stops.splice(0).forEach((stop) => stop()); vi.unstubAllGlobals(); });
-afterAll(() => env.cleanup());
+afterAll(async () => { await Promise.all(apps.map(deleteApp)); await env.cleanup(); });
 
 const stops: (() => void)[] = [];
+const apps: ReturnType<typeof initializeApp>[] = [];
 /** 게스트 me로 로그인한 새 기기 */
 async function device(uid = 'me') {
   const storage = fakeStorage();
-  const db = env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous', identities: {} } }).firestore() as unknown as Firestore;
+  // 앱과 같은 lite SDK로 연결한다. env가 주는 연결은 기본 SDK라 함께 쓸 수 없다.
+  const app = initializeApp({ projectId: env.projectId, apiKey: 'demo-key' }, `device-${apps.length}`);
+  apps.push(app);
+  const db = getFirestore(app);
+  const { host, port } = env.emulators.firestore!;
+  connectFirestoreEmulator(db, host, port, { mockUserToken: { sub: uid, firebase: { sign_in_provider: 'anonymous', identities: {} } } });
   /** localStorage는 전역 하나뿐이라, 기기를 바꿀 때 부르고 한 번에 한 기기만 움직인다. */
   const use = () => { vi.stubGlobal('localStorage', storage); connection.db = db; };
   use();
   vi.resetModules();
-  const api = await import('../../src/services/save');
+  const api = { ...(await import('../../src/services/save')), ...(await import('../../src/services/shop')) };
   return { ...api, use, storage, open: () => { const loaded = api.loadSave('me'); stops.push(loaded.stop); return loaded; }, read: () => getDoc(doc(db, 'saves/me')) };
 }
 const updatedAt = async (d: Awaited<ReturnType<typeof device>>) => (await d.read()).data()?.updatedAt.toMillis() as number;
@@ -74,4 +80,25 @@ it('권한이 없으면 로그인 안내를 하고 기록은 이 기기에 남�
   const other = await device('other');
   expect((await other.open().synced).notice).toEqual({ kind: 'permission-denied', message: '로그인이 풀렸어요. 다시 로그인해 주세요', retryable: false });
   expect(await other.finishRun(run())).toMatchObject({ pending: true, save: { replayClears: 1 } });
+});
+
+it('구매가 보안 규칙을 통과하고, 코인이 모자라면 사지 않는다', async () => {
+  const phone = await device();
+  await phone.open().synced;
+  expect(await phone.buy('moves')).toBe('bought');
+  expect((await phone.read()).data()).toMatchObject({ bought: items(0, 0, 1), used: items() });
+  expect(phone.coinsOf(phone.getSaveState().save!)).toBe(50);
+  await new Promise((done) => setTimeout(done, 700));
+  expect(await phone.buy('shuffle')).toBe('failed');
+  expect((await phone.read()).data()).toMatchObject({ bought: items(0, 0, 1) });
+});
+
+it('두 기기가 동시에 사도 가진 코인보다 많이 사지 않는다', async () => {
+  const phone = await device();
+  await phone.open().synced;
+  const laptop = await device();
+  await laptop.open().synced;
+  expect((await Promise.all([phone.buy('moves'), laptop.buy('hammer')])).sort()).toEqual(['bought', 'failed']);
+  const { bought } = (await laptop.read()).data()!;
+  expect(bought.hammer + bought.moves).toBe(1);
 });

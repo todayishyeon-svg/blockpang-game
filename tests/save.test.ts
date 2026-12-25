@@ -15,7 +15,7 @@ const server = vi.hoisted(() => ({
   failAfter: null as Promise<void> | null,
 }));
 vi.mock('../src/services/firebase', () => ({ db: {} }));
-vi.mock('firebase/firestore', () => ({
+vi.mock('firebase/firestore/lite', () => ({
   doc: (_db: unknown, ...path: string[]) => path.join('/'),
   serverTimestamp: () => 'SERVER_TIME',
   runTransaction: async (_db: unknown, work: (tx: object) => Promise<unknown>) => {
@@ -161,7 +161,15 @@ describe('finishRun', () => {
     counts();
     await app.finishRun(run({ cleared: false, stars: 0 }));
     expect(counts()).toEqual([0, 0]);
-    await app.finishRun(run({ runId: 'run-2', cleared: false, stars: 0, used: items(1) }));
+    // 쓴 아이템은 이 기기에 바로 남고, 새로고침해도 판이 끝나기 전에는 서버에 쓰지 않는다.
+    app.spendItems(items(1));
+    expect(app.getSaveState()).toMatchObject({ pending: false, save: { used: items(1) } });
+    expect(localRecord(app.storage)).toMatchObject({ pending: false, save: { used: items(1) } });
+    await app.loadSave('me').synced;
+    await app.flush();
+    expect(counts()).toEqual([1, 0]);
+    expect(app.getSaveState()).toMatchObject({ pending: false, save: { used: items(1) } });
+    await app.finishRun(run({ runId: 'run-2', cleared: false, stars: 0, usedItem: true }));
     expect(counts()).toEqual([1, 1]);
     expect(stored()).toMatchObject({ used: items(1), replayClears: 0, stages: {} });
   });
@@ -281,7 +289,7 @@ describe('finishRun', () => {
     await expect(app.finishRun(run())).rejects.toThrow('loadSave');
     await app.loadSave('me').synced;
     await expect(app.finishRun(null as never)).rejects.toThrow(RangeError);
-    for (const patch of [{ cleared: 'false' as never }, { cleared: undefined }, { stars: 0 as const }, { stage: 11 }, { stage: 0 }, { score: NaN }, { score: -1 }, { stars: 4 as 3 }, { runId: '' }, { used: items(-1) }]) {
+    for (const patch of [{ cleared: 'false' as never }, { cleared: undefined }, { stars: 0 as const }, { stage: 11 }, { stage: 0 }, { score: NaN }, { score: -1 }, { stars: 4 as 3 }, { runId: '' }, { usedItem: 1 as never }]) {
       await expect(app.finishRun(run(patch))).rejects.toThrow(RangeError);
     }
     expect(app.getSaveState().pending).toBe(false);

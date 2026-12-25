@@ -36,6 +36,8 @@ const LOGIN = '로그인이 풀렸어요. 다시 로그인해 주세요';
 const BUSY = '지금 이용자가 많아요. 기록은 이 기기에 저장했어요';
 const SAVED_HERE = '이 기기에 저장했어요. 연결되면 서버에도 저장할게요';
 export const READ_FAILED = '기록을 불러오지 못했어요. 다시 시도해 주세요';
+export const BUY_FAILED = '구매하지 못했어요. 코인은 그대로예요';
+export const BUY_UNKNOWN = '구매했는지 확인하지 못했어요. 인터넷 연결을 살펴보고 다시 확인해 주세요';
 /** 브라우저 저장소도 막혔을 때. 이 기기에 저장했다고 말할 수 없다. */
 const NOT_SAVED = '기록을 저장하지 못했어요. 창을 닫지 말고 다시 시도해 주세요';
 

@@ -1,4 +1,4 @@
-import { doc, runTransaction } from 'firebase/firestore';
+import { doc, runTransaction } from 'firebase/firestore/lite';
 import { deleteAccount } from './auth';
 import { withTimeout } from './errors';
 import { db } from './firebase';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Save } from '../src/services/saveData';
-import { addRun, coinsOf, mergeSaves, newSave, parseSave } from '../src/services/saveData';
+import { addRun, addUsed, coinsOf, mergeSaves, newSave, parseSave } from '../src/services/saveData';
 import { items, run, saveOf } from './save.helpers';
 
 describe('코인', () => {
@@ -82,12 +82,14 @@ describe('판 반영', () => {
   });
   it('실패하면 쓴 아이템만 센다', () => {
     const before = saveOf({ bought: items(2), used: items(0) });
-    expect(addRun(before, run({ cleared: false, score: 900, stars: 0, used: items(1) }))).toEqual({ ...before, used: items(1) });
+    expect(addRun(before, run({ cleared: false, score: 900, stars: 0, usedItem: true }))).toEqual(before);
+    expect(addUsed(before, { hammer: 1 })).toEqual({ ...before, used: items(1) });
+    expect(addUsed(before, items(5, 1))).toEqual({ ...before, used: items(2) });
     expect(addRun(before, run({ cleared: false }))).toEqual(before);
   });
   it('서버가 거절하는 값은 만들지 않는다', () => {
-    const save = addRun(saveOf({ replayClears: 10_000, bought: items(1) }), run({ score: 99_999, used: items(5, 1) }));
-    expect(save).toMatchObject({ stages: { 1: { best: 15_000 } }, replayClears: 10_000, used: items(1) });
+    const save = addRun(saveOf({ replayClears: 10_000, bought: items(1) }), run({ score: 99_999 }));
+    expect(save).toMatchObject({ stages: { 1: { best: 15_000 } }, replayClears: 10_000 });
   });
 });
 
