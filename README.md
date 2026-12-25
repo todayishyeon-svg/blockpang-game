@@ -5,7 +5,7 @@
 ## 준비
 
 - Node.js 24
-- Java 21 이상 (Firestore 에뮬레이터를 켤 때만 필요해요)
+- Java 25 이상 (에뮬레이터를 켤 때만 필요해요)
 
 ```bash
 npm ci
