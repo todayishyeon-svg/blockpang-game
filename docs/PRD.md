@@ -466,21 +466,37 @@ type RankingRow = {
 | 게스트로 시작 | `signInAnonymously` |
 | Google로 시작 | `signInWithPopup` |
 | 게스트가 Google 연결 | `linkWithPopup` 뒤 `getIdToken(true)`로 토큰 갱신 |
-| `auth/credential-already-in-use` | 기존 계정으로 로그인하고 두 기록을 합침 |
+| `auth/credential-already-in-use` | 기본 앱은 게스트로 둔 채 보조 앱으로 기존 기록을 읽어 비교한 뒤 합침 |
 | `auth/popup-blocked` | 팝업 허용 안내와 다시 시도 |
-| `auth/popup-closed-by-user` | 조용히 원래 화면으로 |
+| `auth/popup-closed-by-user`, `auth/cancelled-popup-request` | 조용히 원래 화면으로 |
 
 ### 이미 연결된 계정일 때
 
-1. 연결을 시도하기 전에 게스트 세이브를 `pendingMerge`로 localStorage에 남긴다.
-2. 오류가 나면 `GoogleAuthProvider.credentialFromError`로 인증 정보를 꺼낸다.
-3. 두 기록을 비교하는 화면을 보여 준다. 취소하면 게스트로 남는다.
-4. 합치기를 누르면 `signInWithCredential`로 기존 계정에 로그인한다.
-5. 트랜잭션으로 기존 세이브를 읽고, 스테이지마다 높은 점수와 많은 별을 남겨 저장한다.
-6. 저장이 끝난 뒤에만 `pendingMerge`를 지우고, 남은 게스트 계정을 삭제한다.
-7. 중간에 앱이 닫히면 다음에 열 때 5번부터 다시 한다. 큰 값만 남기므로 여러 번 실행해도 결과가 같다.
+기존 계정의 세이브는 그 계정으로 로그인해야 읽을 수 있다. 비교한 뒤 취소할 수 있도록, 합치기가 끝날 때까지 기본 앱은 게스트로 둔다.
 
-계정을 바꾼 뒤에는 게스트의 Firestore 문서를 지울 권한이 없다. 남은 문서는 관리자 도구로 한 달에 한 번 정리한다.
+1. 연결을 시도하기 전에 게스트 세이브를 `pendingMerge`로 localStorage에 남긴다.
+2. 오류가 나면 이름이 `merge`인 보조 Firebase 앱을 메모리 저장 방식의 Auth로 만든다.
+3. `GoogleAuthProvider.credentialFromError`로 인증 정보를 꺼내 보조 앱에 로그인한다. 값이 `null`이면 "기존 기록 확인하기" 버튼을 보여 주고, 누르면 보조 앱에서 `signInWithPopup`을 연다.
+4. 보조 앱으로 기존 세이브를 읽어 두 기록을 비교하는 화면을 보여 준다.
+5. 취소하면 보조 앱을 로그아웃하고 지운 뒤 `pendingMerge`도 지운다. 게스트 기록은 그대로다.
+6. 합치기를 누르면 보조 앱의 트랜잭션에서 스테이지마다 높은 점수와 많은 별을 남겨 기존 계정에 저장한다.
+7. 저장에 성공한 뒤에만 게스트의 `saves` 문서와 게스트 계정을 지운다.
+8. `updateCurrentUser`로 기본 앱의 사용자를 기존 계정으로 바꾸고, 로컬 값을 새 uid로 옮긴 뒤 `pendingMerge`와 보조 앱을 지운다.
+
+게스트가 하던 판은 새 uid로 옮긴다. 기존 계정에도 하던 판이 이 기기에 있으면 게스트의 판을 남긴다.
+
+### 합치다가 끊겼을 때
+
+앱을 열 때 `pendingMerge`가 있으면 "기록 합치기를 마저 해 주세요"라고 알린다. 로그인 창은 자동으로 열지 않는다. 큰 값만 남기므로 여러 번 실행해도 결과가 같다.
+
+| 다시 열었을 때 | 처리 |
+| --- | --- |
+| 게스트로 로그인돼 있음 | 홈에 카드를 보여 주고, 누르면 2번부터 다시 한다 |
+| 로그인이 풀려 있음 | 시작 화면에 안내를 보여 주고, Google로 로그인하면 `pendingMerge`를 합친다 |
+| 로그인이 풀린 뒤 새 게스트로 시작 | 새 게스트가 기록과 `pendingMerge`를 이어받는다 |
+| 이미 기존 계정으로 바뀜 | 로컬 값을 옮기고 저절로 마친다 |
+
+로그아웃하거나 브라우저 기록을 지운 게스트의 문서는 앱이 지울 수 없다. 남은 문서는 관리자 도구로 한 달에 한 번 정리한다.
 
 ## 보안 규칙
 
