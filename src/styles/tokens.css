@@ -1,0 +1,80 @@
+/* 색은 여기서만 정한다. 다른 CSS와 TSX는 변수를 쓴다. */
+:root {
+  --bg-top: #4cc3f0;
+  --bg-mid: #6f7fe8;
+  --bg-bottom: #a84fd0;
+  --bg: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bottom) 100%);
+  --cover-fade: linear-gradient(180deg, rgb(130 70 200 / 0), #8e48cc 46%, #a048ce);
+
+  --ink: #2a2550;
+  --ink-soft: #554e80;
+  --white: #ffffff;
+  --grape: #3b2c85;
+  --grape-line: #d3cff2;
+  --field-line: #8f86cc;
+  --field: #f7f6fe;
+  --panel: #efedfc;
+  --divider: #e4e1f8;
+  --danger: #c2263a;
+  --danger-line: #6e0f1c;
+  --danger-shade: #9a1a2c;
+  --alert: #a81f2e;
+  --ok: #2c7a17;
+  --ok-bg: #ddf5d3;
+  --ok-ink: #1f6413;
+
+  --gold: #ffc928;
+  --gold-ink: #5a2a00;
+  --gold-line: #6e3006;
+  --gold-shade: #f09a12;
+  --gold-light: #fff08a;
+  --gold-panel: #fff3c9;
+  --score-light: #ffe066;
+  --title: #ffd836;
+  --title-line: #4f1f08;
+
+  --off: #8b87a8;
+  --on: #6a35b8;
+  --disabled: #dedbee;
+  --disabled-ink: #4a4470;
+  --locked: #454aa0;
+  --locked-line: #a9aeea;
+
+  --chip: rgb(43 47 119 / 0.86);
+  --slot: rgb(43 47 119 / 0.62);
+  --slot-block: rgb(255 255 255 / 0.2);
+  --board: rgb(43 47 119 / 0.7);
+  --board-check: rgb(255 255 255 / 0.09);
+  --board-line: #8a5228;
+  --board-frame: #f0c08a;
+  --beam: rgb(255 255 255 / 0.92);
+  --beam-glow: rgb(255 201 40 / 0.7);
+  --overlay: rgb(30 24 74 / 0.62);
+  --road: rgb(255 255 255 / 0.34);
+  --road-dash: rgb(255 255 255 / 0.9);
+  --chip-line: rgb(255 255 255 / 0.35);
+
+  --sky-line: #35bee0;
+  --sky-panel: #e9f9fd;
+  --yellow-panel: #fff6d6;
+  --podium-1: #ffcb3d;
+  --podium-1-line: #a8660a;
+  --podium-1-light: #fff2a6;
+  --podium-2: #9fe3f3;
+  --podium-2-line: #0f6590;
+  --podium-2-light: #d3f5fc;
+  --podium-3: #ffb877;
+  --podium-3-line: #a0470a;
+  --podium-3-light: #ffd9b0;
+
+  --shadow-18: rgb(42 37 80 / 0.18);
+  --shadow-25: rgb(42 37 80 / 0.25);
+  --shadow-35: rgb(42 37 80 / 0.35);
+  --card-shadow: 0 10px 26px rgb(42 37 80 / 0.2);
+
+  --font-title: Jua, Pretendard, sans-serif;
+  --font-body: Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --radius-card: 20px;
+  --radius-button: 16px;
+  --radius-block: 12px;
+}

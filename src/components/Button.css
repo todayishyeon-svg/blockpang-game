@@ -1,0 +1,22 @@
+.button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; height: 54px; padding: 0 16px 4px;
+  border: 3px solid var(--grape); border-radius: var(--radius-button); background: var(--white); color: var(--grape);
+  font: 400 18px/1.5 var(--font-title); box-shadow: inset 0 -4px 0 var(--grape-line), 0 6px 14px var(--shadow-18);
+}
+.button-primary {
+  height: 58px; padding: 0 20px 4px; border-color: var(--gold-line); background: var(--gold); color: var(--gold-ink); font-size: 21px;
+  box-shadow: inset 0 -5px 0 var(--gold-shade), inset 0 3px 0 var(--gold-light), 0 6px 14px var(--shadow-25);
+}
+.button-primary.small { height: 50px; padding: 0 16px 4px; font-size: 19px; box-shadow: inset 0 -4px 0 var(--gold-shade); }
+.button-danger { border-color: var(--danger-line); background: var(--danger); color: var(--white); box-shadow: inset 0 -5px 0 var(--danger-shade), 0 6px 14px var(--shadow-18); }
+.button-text {
+  height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--danger);
+  font: 700 16px/1.5 var(--font-body); text-decoration: underline; text-underline-offset: 4px;
+}
+.button-tile { flex: none; flex-direction: column; gap: 0; width: 64px; height: 64px; padding: 0 0 5px; font-size: 15px; line-height: 20px; }
+.icon-button {
+  flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0 0 3px;
+  border: 3px solid var(--grape); border-radius: var(--radius-button); background: var(--white); color: var(--grape);
+  box-shadow: inset 0 -4px 0 var(--grape-line), 0 5px 12px var(--shadow-18);
+}
+.icon-button.flat { padding: 0; border: 0; background: var(--panel); box-shadow: none; }

@@ -1,0 +1,65 @@
+.home-logo { position: absolute; left: calc(50% - 0.5px); top: calc(36px - var(--short) * 0.18); translate: -50% 0; }
+.home-logo img { width: 150px; height: 106.5px; }
+.home-me, .home-coins { position: absolute; top: calc(48px - var(--short) * 0.2); }
+.home-me { left: 12px; padding: 0 12px; font-size: 14px; font-weight: 700; }
+.home-coins { right: 12px; }
+.home-stats {
+  position: absolute; left: 16px; right: 16px; top: calc(150px - var(--short) * 0.22); height: 46px; display: flex; align-items: center; justify-content: center; gap: 20px;
+  border-radius: var(--radius-button); background: var(--chip); color: var(--white); font-size: 15px;
+}
+.home-stats div { display: flex; align-items: center; gap: 6px; }
+.home-stats div:last-child { gap: 8px; }
+.home-stats i { width: 2px; height: 20px; background: var(--chip-line); }
+.home-stats b { font-size: 22px; }
+
+/* 디자인 높이에서는 지도가 그대로 보이고, 낮은 화면에서는 이 영역 안에서 스크롤된다. */
+.home-map-area { position: absolute; left: 0; right: 0; top: calc(200px - var(--short) * 0.22); bottom: 100px; overflow: hidden auto; scrollbar-width: none; }
+.home-map-area[data-resume] { bottom: 202px; }
+.home-map { position: relative; left: 50%; width: 375px; height: 510px; margin-left: -187.5px; }
+.home-map-area[data-resume] .home-map { zoom: 0.8; }
+.home-map > svg { position: absolute; inset: 0; }
+.home-road { stroke: var(--road); }
+.home-road-dash { stroke: var(--road-dash); }
+
+.stage { position: absolute; }
+.stage.shaking { animation: shake 0.4s; }
+.stage-ring { position: absolute; inset: 0; border: 5px solid var(--white); border-radius: 24px; opacity: 0; animation: ring 1.6s ease-out infinite; }
+.stage button { position: relative; width: 100%; height: 100%; border-radius: var(--radius-button); }
+.stage button > img { width: 100%; height: 100%; filter: drop-shadow(0 6px 6px rgb(42 37 80 / 0.3)); }
+.stage-number {
+  position: absolute; inset: 0 0 8% 0; display: flex; align-items: center; justify-content: center; color: var(--white);
+  font-size: var(--digits); -webkit-text-stroke: 6px var(--grape); paint-order: stroke fill;
+}
+.stage-locked {
+  position: absolute; inset: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 3px solid var(--locked-line); border-radius: var(--radius-button); background: var(--locked); color: var(--white); font-size: 20px; line-height: 22px;
+}
+.stage-stars { position: absolute; left: 50%; bottom: -15px; translate: -50% 0; display: flex; pointer-events: none; }
+.stage-stars img { margin: 0 -1px; }
+
+.home-notice {
+  position: absolute; left: 16px; right: 16px; top: calc(204px - var(--short) * 0.22); z-index: 5; display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  border-radius: var(--radius-button); background: var(--white); font-size: 15px; line-height: 22px; font-weight: 700; box-shadow: 0 8px 20px rgb(42 37 80 / 0.3);
+}
+.home-notice span { flex: 1; }
+.home-notice .button { flex: none; height: 46px; padding: 0 14px 4px; font-size: 16px; }
+.home-resume { position: absolute; left: 14px; right: 14px; bottom: 110px; height: 88px; padding: 0 14px 0 16px; display: flex; align-items: center; gap: 12px; border: 3px solid var(--grape); }
+.home-resume > div { flex: 1; }
+.home-resume p { font-size: 16px; line-height: 22px; font-weight: 700; }
+.home-resume .soft { font-size: 14px; line-height: 20px; font-weight: 500; }
+.home-resume .button { height: 52px; box-shadow: inset 0 -5px 0 var(--gold-shade), inset 0 3px 0 var(--gold-light), 0 6px 14px var(--shadow-25); }
+.home-nav { position: absolute; left: 14px; right: 14px; bottom: 32px; display: flex; gap: 8px; }
+.home-nav .button-primary { flex: 1; height: 64px; padding: 0 4px 5px; font-size: 22px; white-space: nowrap; }
+
+.goal-head { display: flex; align-items: center; justify-content: space-between; }
+.dialog .goal-head h2 { font-size: 32px; line-height: 40px; }
+.goal-sheet > p { margin-top: 2px; }
+.goal-panel { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 16px; border-radius: var(--radius-card); background: var(--panel); }
+.goal-block { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.goal-block img { width: 68px; height: 68px; }
+.goal-block span { font-size: 22px; line-height: 28px; }
+.goal-moves { flex: 1.1; display: flex; flex-direction: column; align-items: center; padding-left: 12px; border-left: 2px solid var(--grape-line); font-size: 15px; color: var(--ink-soft); }
+.goal-moves b { font-size: 46px; line-height: 52px; color: var(--grape); }
+.goal-best { display: flex; align-items: center; justify-content: space-between; margin: 16px 4px; color: var(--ink-soft); }
+.goal-best b { font-size: 21px; color: var(--ink); }
+.goal-sheet .button-primary { width: 100%; height: 62px; font-size: 24px; }

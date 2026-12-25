@@ -1,0 +1,10 @@
+.dialog-layer { position: absolute; inset: 0; z-index: 30; }
+.dialog-back { position: absolute; inset: 0; background: var(--overlay); }
+.dialog { position: absolute; background: var(--white); outline: none; }
+.dialog-center { left: 24px; right: 24px; top: 50%; translate: 0 -50%; padding: 28px 20px 20px; border-radius: var(--radius-card); animation: popin 0.25s ease-out; }
+.dialog-sheet { left: 0; right: 0; bottom: 0; padding: 20px 20px 38px; border-radius: var(--radius-card) var(--radius-card) 0 0; animation: up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.dialog h2 { font: 400 28px/36px var(--font-title); color: var(--grape); }
+.dialog-center h2, .dialog-center p { text-align: center; }
+.dialog p { color: var(--ink-soft); }
+.dialog-picture { position: relative; display: flex; justify-content: center; }
+.dialog-actions { position: relative; display: flex; flex-direction: column; gap: 12px; }

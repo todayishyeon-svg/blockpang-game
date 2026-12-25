@@ -1,0 +1,16 @@
+.title {
+  font-family: var(--font-title); font-weight: 400; color: var(--title); -webkit-text-stroke: 5px var(--title-line); paint-order: stroke fill;
+  filter: drop-shadow(0 2.5px 0 var(--white)) drop-shadow(0 -2.5px 0 var(--white)) drop-shadow(2.5px 0 0 var(--white)) drop-shadow(-2.5px 0 0 var(--white));
+}
+.screen-header { position: absolute; left: 14px; right: 14px; top: calc(46px - var(--short) * 0.2); height: 52px; display: flex; align-items: center; gap: 14px; }
+.screen-header .title { flex: 1; }
+.card { background: var(--white); border-radius: var(--radius-card); box-shadow: var(--card-shadow); }
+.chip { flex: none; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px 0 6px; border-radius: var(--radius-button); background: var(--chip); color: var(--white); }
+.coin-amount { font-size: 20px; line-height: 26px; }
+.note { padding: 5px 14px; border-radius: var(--radius-block); background: var(--chip); color: var(--white); font-size: 15px; }
+.alert { padding: 12px 16px; border-radius: var(--radius-button); background: var(--white); color: var(--alert); font-size: 15px; line-height: 22px; font-weight: 700; }
+.soft { color: var(--ink-soft); }
+.sample-tag { flex: none; padding: 0 7px; border-radius: 7px; background: var(--divider); color: var(--grape); font: 700 14px/21px var(--font-body); }
+/* 화면이 낮을 때만 스크롤되는 가운데 영역. 카드 그림자가 잘리지 않게 양옆까지 넓힌다. */
+.scroll { position: absolute; left: 0; right: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; }
+.scroll > * { flex: none; }

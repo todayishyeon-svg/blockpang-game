@@ -1,0 +1,40 @@
+/* 640px 높이에서도 판이 줄지 않도록 위쪽 여백과 간격만 줄인다. */
+.game-header { position: absolute; left: 14px; right: 14px; top: calc(44px - var(--short) * 0.23); height: 56px; display: flex; align-items: center; gap: 12px; }
+.game-header .title { flex: 1; }
+.game-score { display: flex; align-items: baseline; gap: 8px; padding: 7px 14px; border-radius: var(--radius-button); background: var(--chip); color: var(--white); font-size: 15px; }
+.game-score b { font-size: 21px; line-height: 28px; }
+.game-goals { position: absolute; left: 12px; right: 12px; top: calc(100px - var(--short) * 0.244); height: 88px; padding: 0 8px 0 14px; display: flex; align-items: center; gap: 14px; }
+.game-goal { display: flex; align-items: center; gap: 6px; }
+.game-goal img { width: 54px; height: 54px; }
+.game-goal .jua { min-width: 34px; font-size: 30px; line-height: 36px; }
+.game-done { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-block); background: var(--ok); color: var(--white); }
+.game-moves { margin-left: auto; width: 104px; height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--radius-button); background: var(--panel); color: var(--grape); }
+.game-moves.low { background: var(--danger); color: var(--white); }
+.game-moves strong { font-size: 14px; line-height: 18px; }
+.game-moves b { font-size: 40px; line-height: 42px; }
+.game-board { position: absolute; left: 50%; top: calc(200px - var(--short) * 0.279); margin-left: -176.5px; }
+.game-items { position: absolute; left: 12px; right: 12px; top: calc(612px - var(--short) * 0.302); display: flex; gap: 10px; }
+.game-items .button { flex: 1; height: 62px; padding: 0 10px 4px 8px; font-size: 21px; }
+.game-items .armed { background: var(--gold); color: var(--gold-ink); }
+.game-items img { width: 42px; height: 42px; }
+.game-count { min-width: 28px; padding: 2px 7px; border-radius: 10px; background: var(--grape); color: var(--white); font-size: 18px; line-height: 24px; }
+.game-friend { position: absolute; bottom: 36px; width: 62px; height: 62px; }
+.game-friend.left { left: 14px; transform: rotate(-7deg); }
+.game-friend.right { right: 14px; transform: rotate(7deg); }
+.game-friend.cheer { animation: bob 0.4s ease-in-out infinite; }
+.game-friend.right.cheer { animation-delay: 0.15s; }
+.game-message { position: absolute; left: 74px; right: 74px; top: 690px; height: 80px; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+.game-combo { font-size: 46px; line-height: 56px; -webkit-text-stroke-width: 9px; }
+.game-tip { padding: 10px 14px; border-radius: var(--radius-button); background: var(--chip); color: var(--white); font-size: 15px; line-height: 22px; font-weight: 700; }
+/* 낮은 화면에는 아래 자리가 없어서 안내를 판 위에 겹쳐 띄운다. */
+[data-short] .game-friend { display: none; }
+[data-short] .game-message { left: 24px; right: 24px; top: auto; bottom: 92px; z-index: 7; }
+
+.dialog .pause-title { margin-bottom: 20px; font-size: 30px; line-height: 45px; }
+.dialog-text { position: relative; margin-bottom: 20px; }
+.dialog-picture.item { margin-top: -70px; }
+.dialog-picture.sad { margin-top: -66px; }
+.dialog .item-title { margin: 8px 0 4px; line-height: 42px; }
+.dialog .win-title { position: relative; margin: 8px 0 4px; font-size: 32px; line-height: 48px; }
+.dialog .lose-title { margin: 10px 0 20px; font-size: 29px; line-height: 43.5px; }
+.win-burst { position: absolute; left: 50%; top: -190px; width: 330px; max-width: none; height: 587px; translate: -50% 0; pointer-events: none; }

@@ -1,0 +1,5 @@
+.toast { position: absolute; left: 24px; right: 24px; z-index: 40; display: flex; justify-content: center; pointer-events: none; }
+.toast > div {
+  padding: 12px 18px; border-radius: var(--radius-button); background: var(--ink); color: var(--white); font-size: 16px; font-weight: 700;
+  text-align: center; box-shadow: 0 8px 20px var(--shadow-35); animation: popin 0.25s ease-out;
+}

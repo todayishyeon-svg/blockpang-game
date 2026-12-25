@@ -1,0 +1,42 @@
+.field { width: 100%; height: 48px; padding: 0 14px; border: 2px solid var(--field-line); border-radius: var(--radius-block); background: var(--field); font-size: 16px; font-weight: 500; }
+.field::placeholder { color: var(--ink-soft); opacity: 1; }
+
+.success-burst { position: absolute; left: 50%; top: calc(-228px - var(--short) * 0.25); width: 470px; max-width: none; height: 836px; margin-left: -234.5px; animation: popin 0.5s ease-out; }
+.success-title { position: absolute; left: 0; right: 0; top: calc(54px - var(--short) * 0.25); text-align: center; }
+.success-stars { position: absolute; left: 0; right: 0; top: calc(112px - var(--short) * 0.29); display: flex; justify-content: center; align-items: flex-end; }
+.success-stars img { width: 92px; height: 92px; margin: 0 -6px -12px 0; rotate: -12deg; animation: popin 0.4s ease-out 0.1s backwards; }
+.success-stars img:nth-child(2) { width: 124px; height: 124px; margin: 0; rotate: none; animation-delay: 0.45s; }
+.success-stars img:nth-child(3) { margin: 0 0 -12px -6px; rotate: 12deg; animation-delay: 0.8s; }
+.success-cards { top: calc(252px - var(--short) * 0.3); bottom: 104px; gap: 12px; padding: 10px 18px; }
+.success-score { display: flex; flex-direction: column; padding: 18px 20px 12px; }
+.success-row { display: flex; align-items: center; justify-content: space-between; }
+.success-best { padding: 3px 12px 4px; border-radius: var(--radius-block); background: var(--gold); color: var(--gold-ink); font-size: 15px; font-weight: 700; }
+.success-number { font-size: 60px; line-height: 66px; color: var(--grape); }
+.success-coins { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 12px; border-radius: var(--radius-block); background: var(--gold-panel); color: var(--gold-ink); }
+.success-coins b { font-size: 24px; line-height: 30px; }
+.success-coins span { margin-left: auto; font-size: 14px; line-height: 20px; text-align: right; }
+.success-score label { display: flex; justify-content: space-between; margin-top: 12px; font-size: 15px; }
+.success-score .field { margin: 6px 0 8px; }
+.success-offer { position: relative; padding: 12px 14px 14px 16px; border: 3px solid var(--sky-line); }
+.success-offer p { padding-right: 40px; font-size: 15px; line-height: 22px; }
+.success-offer > button:not(.button) { position: absolute; right: 4px; top: 4px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--ink-soft); }
+.success-offer .button { width: 100%; height: 46px; margin-top: 8px; font-size: 17px; }
+.success-actions { position: absolute; left: 18px; right: 18px; bottom: 34px; display: flex; gap: 10px; }
+.success-actions .button-tile { width: 68px; height: 62px; padding: 0 0 4px; font-size: 14px; line-height: 18px; }
+.success-actions .button-primary { flex: 1; height: 62px; font-size: 23px; }
+
+.fail-face { position: absolute; left: 50%; top: calc(92px - var(--short) * 0.42); width: calc(148px - var(--short) * 0.28); translate: -50% 0; filter: drop-shadow(0 14px 14px rgb(42 37 80 / 0.28)); }
+.fail-title { position: absolute; left: 0; right: 0; top: calc(256px - var(--short) * 0.77); text-align: center; }
+.fail-goals { position: absolute; left: 20px; right: 20px; top: calc(328px - var(--short) * 0.8); padding: 18px 20px 20px; }
+.fail-goals h2 { text-align: center; font-size: 16px; line-height: 24px; color: var(--ink-soft); }
+.fail-goals > div { display: flex; justify-content: center; gap: 36px; margin-top: 10px; }
+.fail-goals > div > div { display: flex; align-items: center; gap: 10px; }
+.fail-goals img { width: 62px; height: 62px; }
+.fail-goals span { font-size: 34px; line-height: 40px; }
+.fail-actions { position: absolute; left: 20px; right: 20px; bottom: 40px; display: flex; flex-direction: column; gap: 12px; }
+.fail-plus { height: 78px; justify-content: flex-start; gap: 14px; padding: 0 18px 5px 14px; font-size: 24px; text-align: left; }
+.fail-plus img { width: 54px; height: 54px; }
+.fail-plus > span { display: flex; flex-direction: column; line-height: 28px; }
+.fail-plus small { font: 700 15px/21px var(--font-body); }
+.fail-actions .note { margin: 0 auto 4px; }
+.fail-row { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; }
