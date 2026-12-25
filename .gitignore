@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+
+# 환경 변수 (.env_example은 커밋한다)
+.env
+.env.local
+.env.*.local
+
+# 서비스 계정 JSON
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
+# Firebase 에뮬레이터
+.firebase/
+*-debug.log
+
+# 서버 함수
+functions/lib/
+functions/.secret.local
