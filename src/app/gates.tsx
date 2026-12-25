@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation, useNavigation, useParams } from 'react-router';
 import { Button } from '../components/Button';
-import { NoticeButton } from '../components/SaveNotice';
+import { useNoticeParts } from '../components/SaveNotice';
 import { Splash } from '../components/Splash';
 import { watchAuth } from '../services/auth';
 import { watchLink } from '../services/link';
@@ -24,13 +24,14 @@ export function Root() {
 export function PlayerGate() {
   const { status, user, left, notice: slow } = useAuth();
   const { save, notice } = useSave();
+  const parts = useNoticeParts(notice);
   const { pathname, search } = useLocation();
   const uid = user?.uid;
   useEffect(() => (uid === undefined ? undefined : loadSave(uid).stop), [uid]);
 
   if (status === 'checking') return <Splash failed={slow?.message}><Button look="primary" onClick={() => window.location.reload()}>다시 시도</Button></Splash>;
   if (!user) return <Navigate to={left || pathname === '/' ? '/start' : `/start?next=${encodeURIComponent(pathname + search)}`} replace />;
-  if (!save) return <Splash failed={notice?.message}>{notice && <NoticeButton notice={notice} />}</Splash>;
+  if (!save) return <Splash failed={parts?.message}>{parts?.button}</Splash>;
   return <Outlet context={{ ...user, save } satisfies GameContext} />;
 }
 

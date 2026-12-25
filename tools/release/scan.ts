@@ -15,9 +15,9 @@ export const SECRETS = {
 } as const;
 
 const EMULATOR = {
-  '에뮬레이터 주소': /(["'`])127\.0\.0\.1\1|(?:127\.0\.0\.1|localhost):\d|\b(?:auth|firestore):(?:9099|8080)\b/,
+  '에뮬레이터 주소': /(["'`])127\.0\.0\.1\1|\/\/(?:127\.0\.0\.1|0\.0\.0\.0|\[::1\])|(?:127\.0\.0\.1|localhost):\d|\b(?:auth|firestore):(?:9099|8080)\b/,
   'demo-key': /demo-key/,
-  '에뮬레이터 프로젝트 이름': /demo-block-pang/,
+  '에뮬레이터 프로젝트 이름': /demo-block-pang|projectId:\s*["'`]demo-/,
 };
 const escaped = (word: string) => [...word].map((c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`).join('');
 
@@ -33,9 +33,10 @@ export function findLeftovers(text: string, nicknames: string[]): string[] {
 /** src 파일이 하면 안 되는 일. path는 저장소 기준이고 /로 나눈다. */
 export function findMisuse(path: string, text: string): string[] {
   const found: string[] = [];
-  const imports = [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"`]([^'"`]+)['"`]/g)].map(([, name]) => name);
+  const imports = [...text.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*(?:\/\*.*?\*\/\s*)*['"`]([^'"`]+)['"`]/g)].map(([, name]) => name);
   if (imports.some((name) => /^@?firebase(-admin)?(\/|$)/.test(name)) && !path.startsWith('src/services/')) found.push('src/services 밖에서 Firebase를 직접 씀');
   if (imports.some((name) => /^@?firebase\/storage/.test(name)) || /\bgetStorage\b|firebasestorage/.test(text)) found.push('Firebase Storage를 씀');
+  if (imports.some((name) => /^firebase-admin(\/|$)/.test(name))) found.push('관리자용 Firebase를 화면에서 씀');
   if (path.startsWith('src/game/') && imports.some((name) => /^\.{1,2}\/(.*\/)?services(\/|$)/.test(name))) found.push('src/game에서 services를 씀');
   if (/[\w}-]\.(?:web\.app|firebaseapp\.com|vercel\.app)\b/.test(text)) found.push('배포 주소가 직접 적혀 있음');
   return found;

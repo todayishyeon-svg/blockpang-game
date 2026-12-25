@@ -14,6 +14,8 @@ __pycache__/
 *service_account*.json
 *serviceAccount*.json
 *firebase-adminsdk*.json
+*.pem
+*.p12
 
 # Firebase 에뮬레이터
 .firebase/

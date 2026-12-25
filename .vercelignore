@@ -6,6 +6,8 @@
 *serviceAccount*.json
 *firebase-adminsdk*.json
 .secret.local
+*.pem
+*.p12
 
 .emulator-data
 .firebase

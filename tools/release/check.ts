@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { loadEnv } from 'vite';
 import { releaseProblems } from './env.ts';
 import { findLeftovers, findMisuse, isSecretPath, SECRETS } from './scan.ts';
@@ -23,7 +23,9 @@ function step(name: string, work: () => string[]) {
   return problems.length === 0;
 }
 const run = (command: string) => (spawnSync(command, { shell: true, stdio: 'inherit' }).status === 0 ? [] : [`${command} 실패`]);
-const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 29 });
+// 한글 파일 이름을 따옴표와 숫자로 바꾸지 않게 한다.
+const GIT = ['-c', 'core.quotePath=false'];
+const git = (...args: string[]) => execFileSync('git', [...GIT, ...args], { encoding: 'utf8', maxBuffer: 1 << 29 });
 const filesIn = (folder: string) => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((each) => each.isFile()).map((each) => `${each.parentPath}/${each.name}`.replaceAll('\\', '/'));
 
 // 이름으로 나누고 나머지는 저장 묶음에 넣어서, 새 테스트 파일이 어디에도 안 들어가는 일이 없게 한다.
@@ -60,6 +62,9 @@ step('저장소 전체 기록에 비밀값이 없는지', () => {
   const everPaths = git('log', '--all', '-m', '--name-only', '--format=').split('\n');
   const nowPaths = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n');
   const problems = [...new Set([...everPaths, ...nowPaths])].filter((path) => path && isSecretPath(path)).map((path) => `기록에 있으면 안 되는 파일: ${path}`);
+  // isSecretPath가 봐주는 옛 파일. 앱 이름 말고 다른 값이 들어오면 알린다.
+  const old = 'functions/.env.demo-blockpang';
+  if (existsSync(old) && readFileSync(old, 'utf8').split(/\r?\n/).some((line) => line.trim() && !/^\s*(#|APP_NAME=)/.test(line))) problems.push(`${old}: APP_NAME 말고 다른 값이 있음`);
   for (const [name, pattern] of Object.entries(SECRETS)) {
     // 값은 출력하지 않고 어느 커밋의 어느 파일인지만 알린다.
     const past = git('log', '--all', '-m', '--text', '-G', pattern, '--format=@%h', '--name-only').split('\n').filter(Boolean);
@@ -68,14 +73,14 @@ step('저장소 전체 기록에 비밀값이 없는지', () => {
       if (line.startsWith('@')) commit = line.slice(1);
       else problems.push(`${name}: 커밋 ${commit}의 ${line}`);
     }
-    const now = spawnSync('git', ['grep', '-lE', '--untracked', '--text', '-e', pattern], { encoding: 'utf8' });
+    const now = spawnSync('git', [...GIT, 'grep', '-lE', '--untracked', '--text', '-e', pattern], { encoding: 'utf8' });
     if (now.status !== 0 && now.status !== 1) throw new Error('git grep 실패');
     problems.push(...now.stdout.split('\n').filter(Boolean).map((path) => `${name}: 지금 폴더의 ${path}`));
   }
   return problems;
 });
 
-step('Firebase를 정해진 곳에서만 쓰는지', () => filesIn('src').filter((path) => /\.tsx?$/.test(path)).flatMap((path) => findMisuse(path, readFileSync(path, 'utf8')).map((each) => `${path}: ${each}`)));
+step('Firebase를 정해진 곳에서만 쓰는지', () => filesIn('src').filter((path) => /\.tsx?$/.test(path)).flatMap((path) => findMisuse(path, readFileSync(path, 'utf8')).map((each) => `${path}: ${each}`)).concat(findMisuse('index.html', readFileSync('index.html', 'utf8')).map((each) => `index.html: ${each}`)));
 
 console.log('\n━━ 결과');
 results.forEach(({ name, problems, seconds }) => console.log(`${problems.length === 0 ? '✓' : '✗'} ${name} (${seconds}초)${problems.length > 0 ? ` - ${problems.length}건` : ''}`));

@@ -1193,6 +1193,17 @@ describe('랭킹', () => {
     vi.unstubAllEnvs();
   });
 
+  it('배포 빌드에서는 내 순위를 셀 때도 예시를 뺀다', async () => {
+    rank('견본', 9500, { isSample: true });
+    rank('견본2', 5000, { isSample: true });
+    rank('견본3', 100, { isSample: true });
+    vi.stubEnv('PROD', true);
+    await open('/ranking');
+    expect(await screen.findByText('내 순위 5위')).toBeTruthy();
+    expect(screen.queryByText('견본')).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
   it('글은 HTML로 넣지 않는다', async () => {
     rank('넷', 6000, { nickname: '<b>굵게</b>', comment: '<img src=x onerror=1>' });
     await open('/ranking');
@@ -1259,6 +1270,22 @@ describe('랭킹', () => {
     act(() => { button.click(); button.click(); });
     expect(await screen.findByText('신고했어요. 확인하고 처리할게요')).toBeTruthy();
     expect(screen.queryByText('이미 신고했어요')).toBeNull();
+  });
+});
+
+describe('로그인이 풀렸을 때', () => {
+  it('로그인 버튼이 실패하면 문구로 알리고, 다시 누르면 시작 화면으로 간다', async () => {
+    server.user = GOOGLE;
+    put();
+    server.fail.set('get saves/me', 'permission-denied');
+    await open('/');
+    expect(await screen.findByText('로그인이 풀렸어요. 다시 로그인해 주세요')).toBeTruthy();
+    server.fail.set('signOut', 'auth/network-request-failed');
+    await press('로그인');
+    expect(await screen.findByText('로그아웃하지 못했어요. 다시 시도해 주세요')).toBeTruthy();
+    server.fail.clear();
+    await press('로그인');
+    expect(await screen.findByRole('button', { name: /Google로 계속하기/ })).toBeTruthy();
   });
 });
 

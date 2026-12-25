@@ -34,6 +34,7 @@ it('배포용 빌드는 빈 값이 있거나 에뮬레이터 값이 false가 아
   expect(releaseProblems({ ...full, VITE_USE_FIREBASE_EMULATOR: 'false' })).toEqual([]);
   expect(releaseProblems({ ...full, VITE_FIREBASE_APP_ID: ' ', VITE_USE_FIREBASE_EMULATOR: 'false' })).toEqual(['VITE_FIREBASE_APP_ID 값이 비어 있어요']);
   for (const value of ['true', 'TRUE', '0', 'no']) expect(releaseProblems({ ...full, VITE_USE_FIREBASE_EMULATOR: value })).toEqual(['VITE_USE_FIREBASE_EMULATOR는 false여야 해요']);
+  expect(releaseProblems({ ...full, VITE_FIREBASE_API_KEY: 'demo-key', VITE_FIREBASE_PROJECT_ID: 'demo-block-pang', VITE_USE_FIREBASE_EMULATOR: 'false' })).toEqual(['VITE_FIREBASE_API_KEY에 에뮬레이터용 값이 들어 있어요', 'VITE_FIREBASE_PROJECT_ID에 에뮬레이터용 값이 들어 있어요']);
   expect(releaseProblems(full)).toEqual(['VITE_USE_FIREBASE_EMULATOR 값이 비어 있어요']);
   expect(releaseProblems({}).length).toBe(6);
   expect(releaseProblems({ ...full, VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_PROJECT_ID: '비밀값' }).join()).not.toContain('비밀값');

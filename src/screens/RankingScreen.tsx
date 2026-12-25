@@ -13,7 +13,7 @@ import { describeError } from '../services/errors';
 import type { RankingCache } from '../services/local';
 import { localComment } from '../services/local';
 import type { RankedRow } from '../services/ranking';
-import { canReport, loadRankings, refreshWait, withRanks } from '../services/ranking';
+import { canReport, loadRankings, refreshWait, withoutSamples, withRanks } from '../services/ranking';
 import { ReportSheet } from './ReportSheet';
 import './RankingScreen.css';
 
@@ -30,7 +30,7 @@ export function RankingScreen() {
   const { uid, guest, save } = useGame();
   const navigate = useNavigate();
   const { toast, showToast } = useToast();
-  const [data, setData] = useState<RankingCache | null>(null);
+  const [loaded, setData] = useState<RankingCache | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [reporting, setReporting] = useState<RankedRow | null>(null);
@@ -54,7 +54,8 @@ export function RankingScreen() {
   };
 
   // 배포 빌드에서는 예시를 보여 주지 않는다.
-  const rows = data && withRanks(import.meta.env.PROD ? data.rows.filter((row) => !row.isSample) : data.rows);
+  const data = loaded && import.meta.env.PROD ? withoutSamples(loaded) : loaded;
+  const rows = data && withRanks(data.rows);
   const header = <ScreenHeader title="랭킹">{rows && <IconButton icon="refresh" aria-label="랭킹 새로고침" aria-disabled={loading} onClick={() => reload(true)} />}</ScreenHeader>;
 
   if (!rows) {

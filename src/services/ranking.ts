@@ -22,6 +22,13 @@ export interface RankedRow extends RankingEntry { rank: number }
 /** 총점이 같으면 같은 순위다. 내 순위도 "나보다 높은 사람 수 + 1"로 세어서 기준이 같다. */
 export const withRanks = (rows: RankingEntry[]): RankedRow[] => rows.map((row) => ({ ...row, rank: rows.findIndex(({ totalScore }) => totalScore === row.totalScore) + 1 }));
 
+/** 예시를 숨길 때는 내 순위에서도 뺀다. 예시가 상위 50명 안에 있다고 보고 읽어 둔 목록에서 센다. */
+export const withoutSamples = ({ rows, mine, ...rest }: RankingCache): RankingCache => ({
+  ...rest,
+  rows: rows.filter((row) => !row.isSample),
+  mine: mine && { ...mine, rank: mine.rank - rows.filter((row) => row.isSample && row.totalScore > mine.total).length },
+});
+
 const visible = () => [collection(db, 'rankings'), where('hidden', '==', false)] as const;
 
 async function readTop(): Promise<RankingEntry[]> {
