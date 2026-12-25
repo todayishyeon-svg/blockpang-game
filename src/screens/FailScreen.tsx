@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { continueRun, saveRun, usePlayer } from '../app/player';
+import { continueRun, getPlayer, saveRun, usePlayer } from '../app/player';
 import { BLOCKS, BLOCK_NAMES, ITEMS, UI } from '../assets';
 import { Button } from '../components/Button';
 import { Frame } from '../components/Frame';
@@ -9,7 +10,9 @@ import './ResultScreens.css';
 
 /** S6 실패 */
 export function FailScreen() {
-  const { run, wallet } = usePlayer();
+  const { wallet } = usePlayer();
+  // 버튼을 누르면 저장된 판이 먼저 바뀐다. 화면을 떠날 때까지는 들어올 때의 판을 보여 준다.
+  const [run] = useState(() => getPlayer().run);
   const navigate = useNavigate();
   if (!run) return <Navigate to="/home" replace />;
 

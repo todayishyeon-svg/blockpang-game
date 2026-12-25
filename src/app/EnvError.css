@@ -1,0 +1,4 @@
+.env-error { display: grid; align-items: center; padding: 20px; }
+.env-error section { position: relative; padding: 24px 20px; }
+.env-error h1 { margin: 0 0 8px; font-size: 26px; color: var(--grape); }
+.env-error ul { margin: 16px 0 0; padding: 12px 14px; list-style: none; border-radius: var(--radius-block); background: var(--panel); font-size: 14px; line-height: 26px; font-weight: 700; overflow-wrap: anywhere; }

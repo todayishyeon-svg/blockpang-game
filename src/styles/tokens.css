@@ -1,5 +1,14 @@
 /* 색은 여기서만 정한다. 다른 CSS와 TSX는 변수를 쓴다. */
 :root {
+  /* PRD "블록 6종". 번호는 게임 규칙의 색 번호와 같다. */
+  --block-red: #f0525a; /* 0 하트 */
+  --block-sky: #35bee0; /* 1 물방울 */
+  --block-green: #5cc93b; /* 2 삼각형 */
+  --block-orange: #f58a2c; /* 3 네모 */
+  --block-yellow: #ffcb3d; /* 4 별 */
+  --block-purple: #a65be0; /* 5 마름모 */
+
+  /* PRD "화면 색과 글자" */
   --bg-top: #4cc3f0;
   --bg-mid: #6f7fe8;
   --bg-bottom: #a84fd0;
@@ -54,10 +63,10 @@
   --road-dash: rgb(255 255 255 / 0.9);
   --chip-line: rgb(255 255 255 / 0.35);
 
-  --sky-line: #35bee0;
+  --sky-line: var(--block-sky);
   --sky-panel: #e9f9fd;
   --yellow-panel: #fff6d6;
-  --podium-1: #ffcb3d;
+  --podium-1: var(--block-yellow);
   --podium-1-line: #a8660a;
   --podium-1-light: #fff2a6;
   --podium-2: #9fe3f3;
@@ -69,11 +78,15 @@
 
   --shadow-18: rgb(42 37 80 / 0.18);
   --shadow-25: rgb(42 37 80 / 0.25);
+  --shadow-28: rgb(42 37 80 / 0.28);
+  --shadow-30: rgb(42 37 80 / 0.3);
+  --shadow-finger: rgb(30 24 74 / 0.45);
   --shadow-35: rgb(42 37 80 / 0.35);
   --card-shadow: 0 10px 26px rgb(42 37 80 / 0.2);
 
   --font-title: Jua, Pretendard, sans-serif;
   --font-body: Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --font-size-min: 14px;
   --radius-card: 20px;
   --radius-button: 16px;
   --radius-block: 12px;

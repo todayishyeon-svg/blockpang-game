@@ -16,6 +16,7 @@ __pycache__/
 
 # Firebase 에뮬레이터
 .firebase/
+.emulator-data/
 *-debug.log
 
 # 서버 함수

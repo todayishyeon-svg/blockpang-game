@@ -1,0 +1,51 @@
+# 블록팡 (Block Pang)
+
+웹에서 하는 스테이지형 3매치 퍼즐이에요. 요구사항은 [docs/PRD.md](docs/PRD.md), 개발 규칙은 [CLAUDE.md](CLAUDE.md)에 있어요.
+
+## 준비
+
+- Node.js 24
+- Java 21 이상 (Firestore 에뮬레이터를 켤 때만 필요해요)
+
+```bash
+npm ci
+cp .env_example .env      # .env가 없을 때만. 이미 있으면 덮어쓰지 마세요
+```
+
+`VITE_USE_FIREBASE_EMULATOR=true`이면 나머지 값은 비워 둬도 돼요. `false`인데 빈 값이 있으면 게임 대신 비어 있는 변수 이름을 보여 줘요.
+
+## 실행
+
+```bash
+npm run dev               # 개발 서버 http://localhost:5173
+npx firebase emulators:start --project demo-block-pang   # Auth 9099, Firestore 8080, 관리 화면 4000
+```
+
+지금은 화면이 Firebase를 부르지 않아서 에뮬레이터 없이도 모든 화면을 볼 수 있어요.
+
+## 검사
+
+```bash
+npm test                                      # 모든 테스트
+npx vitest run tests/board.test.ts            # 파일 하나
+npx vitest run -t "망치는 고른 블록만"          # 이름으로 하나
+npm run lint
+npm run typecheck
+npm run build                                 # 타입 검사를 먼저 하고 dist/를 만들어요
+```
+
+## 지금 되는 것
+
+디자인의 모든 화면이 예시 데이터로 움직여요. Google 로그인, 계정 합치기, 랭킹은 흉내예요. 게임판은 임시로 React가 그리고, 개발 3단계에서 Phaser로 바꿔요. Firestore 규칙은 2단계 전까지 모두 막아 뒀어요.
+
+## 구조
+
+- `src/app/router.tsx`: 모든 주소와 문지기(loader). 저장값을 바꾸고 화면을 옮겨도 엉뚱한 곳으로 가지 않도록 검사는 loader에서만 해요.
+- `src/app/env.ts`: 환경 변수를 읽는 유일한 곳이에요.
+- `src/app/player.ts`: 계정, 기록, 코인, 하던 판을 담는 저장소. 화면은 `usePlayer()`로 읽어요.
+- `src/game/rules`: 판 규칙. 순수 함수이고 난수는 인자로 받아요.
+- `src/game/session.ts`: 한 판의 진행. 저장은 콜백으로만 알려요.
+- `src/services`: Firebase 연결과 localStorage.
+- `src/components/Frame.tsx`: 375×812 디자인을 화면에 맞추는 틀. 모자란 높이를 CSS 변수 `--short`로 줘요.
+
+서버가 없어 생기지 않는 상태는 개발 서버에서 주소로 볼 수 있어요: `/?state=blocked|inapp`, `/home?state=saving|busy|auth|read`, `/ranking?state=empty`, `/shop?state=fail`

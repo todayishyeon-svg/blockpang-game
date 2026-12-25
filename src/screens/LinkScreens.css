@@ -1,7 +1,7 @@
 .link-art { position: absolute; left: 50%; top: calc(var(--short) * -0.6); width: 375px; margin-left: -187.5px; }
 .link-art > * { position: absolute; }
 .link-string { left: 0; top: 178px; stroke: var(--white); }
-.link-block { top: 200px; width: 118px; height: 118px; filter: drop-shadow(0 12px 12px rgb(42 37 80 / 0.3)); }
+.link-block { top: 200px; width: 118px; height: 118px; filter: drop-shadow(0 12px 12px var(--shadow-30)); }
 .link-block.left { left: 28px; transform: rotate(-8deg); }
 .link-block.right { right: 28px; transform: rotate(8deg); }
 .link-star { left: 150px; top: 130px; width: 76px; height: 76px; }

@@ -35,6 +35,10 @@ export function SettingsScreen() {
     setNickname(trimmed);
     showToast('닉네임을 저장했어요');
   };
+  const leave = () => {
+    signOut();
+    navigate('/', { replace: true });
+  };
   const erase = () => {
     eraseRecords();
     navigate('/ranking', { replace: true, state: { erased: true } });
@@ -74,7 +78,7 @@ export function SettingsScreen() {
           ) : (
             <div className="settings-row"><span>Google 계정</span><span className="linked-tag">연결됨</span></div>
           )}
-          <button type="button" className="settings-row" onClick={() => (guest ? setAsking('signOut') : signOut())}>로그아웃<Icon name="next" size={20} /></button>
+          <button type="button" className="settings-row" onClick={() => (guest ? setAsking('signOut') : leave())}>로그아웃<Icon name="next" size={20} /></button>
         </section>
 
         <section aria-label="기타" className="card settings-list">
@@ -98,7 +102,7 @@ export function SettingsScreen() {
           <div className="dialog-actions">
             <Button look="primary" onClick={() => navigate('/link')}>계정 연결하기</Button>
             <Button onClick={close}>취소</Button>
-            <Button look="text" onClick={signOut}>기록을 버리고 로그아웃</Button>
+            <Button look="text" onClick={leave}>기록을 버리고 로그아웃</Button>
           </div>
         </Dialog>
       )}

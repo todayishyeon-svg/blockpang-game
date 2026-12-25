@@ -19,4 +19,4 @@
 .beam { position: absolute; z-index: 6; pointer-events: none; opacity: 0; background: var(--beam); box-shadow: 0 0 0 6px var(--beam-glow); animation: beam 0.38s ease-out; }
 .finger { position: absolute; z-index: 8; pointer-events: none; animation: finger-right 1.8s ease-in-out infinite; }
 .finger.down { animation-name: finger-down; }
-.finger svg { fill: var(--white); stroke: var(--ink); filter: drop-shadow(0 4px 4px rgb(30 24 74 / 0.45)); }
+.finger svg { fill: var(--white); stroke: var(--ink); filter: drop-shadow(0 4px 4px var(--shadow-finger)); }
