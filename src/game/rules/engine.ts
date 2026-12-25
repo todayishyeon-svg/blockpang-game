@@ -9,20 +9,30 @@ export const ADDED_MOVES = 3;
 export const MOVE_BONUS = 100;
 
 const isCount = (value: unknown, min = 0): value is number => Number.isSafeInteger(value) && (value as number) >= min;
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** 목표가 하나 이상 있고, 판에서 채울 수 있는 스테이지인지 확인한다. */
 export function isStage(value: unknown): value is Stage {
   if (!isRecord(value) || !isRecord(value.goal) || !Array.isArray(value.stars)) return false;
   const { id, kinds, moves, ice, stars, goal } = value;
   if (!isCount(id, 1) || (kinds !== 5 && kinds !== 6) || !isCount(moves, 1) || !isCount(ice) || ice > MAX_ICE) return false;
-  if (stars.length !== 2 || !stars.every((s) => isCount(s)) || stars[0] > stars[1]) return false;
+  if (stars.length !== 2 || !isCount(stars[0]) || !isCount(stars[1], stars[0])) return false;
   const { score, ice: iceGoal, collect } = goal;
   if (score !== undefined && !isCount(score, 1)) return false;
   if (iceGoal !== undefined && (!isCount(iceGoal, 1) || iceGoal > ice)) return false;
   if (collect !== undefined && !(isRecord(collect) && Object.entries(collect).every(([color, n]) => /^[0-5]$/.test(color) && Number(color) < kinds && isCount(n, 1)))) return false;
   return score !== undefined || iceGoal !== undefined || (collect !== undefined && Object.keys(collect).length > 0);
 }
+
+export const cloneStage = ({ id, kinds, moves, ice, goal, stars }: Stage): Stage => ({
+  id, kinds, moves, ice,
+  goal: {
+    ...(goal.score !== undefined && { score: goal.score }),
+    ...(goal.ice !== undefined && { ice: goal.ice }),
+    ...(goal.collect !== undefined && { collect: { ...goal.collect } }),
+  },
+  stars: [stars[0], stars[1]],
+});
 
 export const iceBrokenOf = ({ stage, ice }: Pick<GameState, 'stage' | 'ice'>) => stage.ice - ice.filter(Boolean).length;
 
@@ -43,7 +53,7 @@ export function createGame(stage: Stage, seed: number): GameState {
   const source = { rng: seed >>> 0 };
   const board = createBoard(source, stage.kinds);
   return {
-    stage, rng: source.rng, board, ice: createIce(stage.ice), moves: stage.moves, movesAdded: false,
+    stage: cloneStage(stage), rng: source.rng, board, ice: createIce(stage.ice), moves: stage.moves, movesAdded: false,
     score: 0, bonus: 0, collected: Array<number>(COLOR_COUNT).fill(0), status: 'playing', stars: 0,
   };
 }

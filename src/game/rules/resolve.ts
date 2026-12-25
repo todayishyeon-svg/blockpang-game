@@ -21,13 +21,14 @@ type RainbowTargets = Map<number, number | null>;
 export function planSpecials(board: readonly Block[], lines: readonly Line[], moved: readonly number[]): Created[] {
   const created: Created[] = [];
   const used = new Set<Line>();
-  const create = (cell: number, special: Special) => {
+  const create = (cell: number | undefined, special: Special) => {
+    if (cell === undefined) return;
     created.push({ cell, block: { color: special === 'rainbow' ? NO_COLOR : board[cell].color, special } });
   };
-  /** 긴 줄 두 개가 만나 자리가 겹치면 그 줄의 다른 칸을 쓴다. */
+  /** 긴 줄 두 개가 만나 자리가 겹치면 그 줄의 다른 칸을 쓴다. 같은 색이 크게 뭉쳐 빈자리가 없으면 만들지 않는다. */
   const placeOn = ({ cells }: Line) => {
     const middle = cells[Math.floor((cells.length - 1) / 2)];
-    return [...cells.filter((cell) => moved.includes(cell)), middle, ...cells].find((cell) => created.every((c) => c.cell !== cell))!;
+    return [...cells.filter((cell) => moved.includes(cell)), middle, ...cells].find((cell) => created.every((c) => c.cell !== cell));
   };
 
   for (const line of lines) {
@@ -59,7 +60,7 @@ function cellsOf(state: GameState, cell: number, special: Special, color: number
     case 'row': return Array.from({ length: COLS }, (_, i) => cellAt(row, i));
     case 'col': return Array.from({ length: ROWS }, (_, i) => cellAt(i, col));
     case 'bomb': return ALL_CELLS.filter((c) => Math.abs(rowOf(c) - row) <= 1 && Math.abs(colOf(c) - col) <= 1);
-    case 'rainbow': return color === null ? ALL_CELLS : ALL_CELLS.filter((c) => c === cell || state.board[c].color === color);
+    case 'rainbow': return color === null ? [...ALL_CELLS] : ALL_CELLS.filter((c) => c === cell || state.board[c].color === color);
   }
 }
 
