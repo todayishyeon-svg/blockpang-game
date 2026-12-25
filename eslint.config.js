@@ -22,7 +22,7 @@ const restrict = (bans, syntax = []) => ({
 });
 
 export default defineConfig(
-  { ignores: ['dist', 'node_modules'] },
+  { ignores: ['dist', 'dist-dev', 'node_modules'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   { rules: restrict([routerDom]) },

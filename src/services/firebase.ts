@@ -11,9 +11,10 @@ let opened = 0;
 
 /** 개발과 테스트에서는 실제 프로젝트 대신 에뮬레이터에 연결한다. 앱을 만든 직후 한 번만 부른다. */
 function connectEmulators(target: Auth, store: Firestore) {
-  if (!env.useEmulator) return;
-  connectAuthEmulator(target, `http://127.0.0.1:${env.ports.auth}`, { disableWarnings: true });
-  connectFirestoreEmulator(store, '127.0.0.1', env.ports.firestore);
+  if (!env.emulator) return;
+  const { host, auth: authPort, firestore } = env.emulator;
+  connectAuthEmulator(target, `http://${host}:${authPort}`, { disableWarnings: true });
+  connectFirestoreEmulator(store, host, firestore);
 }
 
 // 개발 서버가 이 파일을 다시 불러와도 이미 만든 앱을 그대로 쓴다.

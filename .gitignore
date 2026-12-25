@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-dev/
 .venv/
 __pycache__/
 
@@ -16,6 +17,7 @@ __pycache__/
 
 # Firebase 에뮬레이터
 .firebase/
+.vercel/
 .emulator-data/
 *-debug.log
 

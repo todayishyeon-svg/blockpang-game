@@ -1,6 +1,7 @@
 # 블록팡 개발 규칙
 - 제품: 웹에서 하는 스테이지형 3매치 퍼즐. 요구사항은 docs/PRD.md가 기준이다. 앱인토스 연동과 광고는 이번 범위가 아니다.
 - 스택: React 18, TypeScript(strict), Vite, Phaser 4, react-router 7, Firebase(Auth, Firestore, Hosting). react-router-dom, Firebase Storage, Cloud Functions는 쓰지 않는다.
+- 배포: Firebase Hosting과 Vercel을 모두 지원하고, 어디에 배포할지는 내가 고른다. Auth, Firestore, 보안 규칙은 어느 쪽이든 Firebase를 쓴다.
 - 역할: Phaser는 게임판, 물리 효과, 애니메이션, 입력, 소리를 맡는다. React는 로그인, 메뉴, 설정, 상점, 랭킹을 맡는다. 게임 규칙은 src/game/rules의 순수 TypeScript가 계산한다.
 - 상태: 매 프레임 바뀌는 값은 React state에 넣지 않는다. 점수, 남은 이동, 목표처럼 가끔 바뀌는 값만 이벤트로 전달한다.
 - 데이터 접근: firebase/* import는 src/services와 tools, tests에서만 한다. Scene과 화면은 Firebase를 직접 부르지 않는다. src/game은 services도 import하지 않는다.

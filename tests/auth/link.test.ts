@@ -27,7 +27,7 @@ const done = vi.hoisted(() => async (work: string) => {
 });
 
 vi.mock('../../src/app/env', () => ({
-  env: { useEmulator: true, missing: [], ports: { auth: 9199, firestore: 8180 }, firebase: { apiKey: 'demo-key', authDomain: 'localhost', projectId: 'demo-block-pang', messagingSenderId: 'demo', appId: 'demo' } },
+  env: { missing: [], emulator: { host: '127.0.0.1', auth: 9199, firestore: 8180 }, firebase: { apiKey: 'demo-key', authDomain: 'localhost', projectId: 'demo-block-pang', messagingSenderId: 'demo', appId: 'demo' } },
 }));
 vi.mock('firebase/auth', async (original) => {
   const real = await original<typeof import('firebase/auth')>();
