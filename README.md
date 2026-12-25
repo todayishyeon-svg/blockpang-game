@@ -30,8 +30,8 @@ npm run seed              # 켜져 있는 에뮬레이터에 예시 랭킹 10개
 ## 검사
 
 ```bash
-npm test                                      # 보안 규칙을 뺀 모든 테스트
-npm run test:rules                            # 보안 규칙 테스트. 전용 에뮬레이터를 다른 포트(8180)에 따로 켰다가 꺼요
+npm test                                      # 에뮬레이터가 필요 없는 모든 테스트
+npm run test:rules                            # 보안 규칙과 서버 저장 테스트. 전용 에뮬레이터를 다른 포트(8180)에 따로 켰다가 꺼요
 npx vitest run tests/board.test.ts            # 파일 하나
 npx vitest run -t "망치는 고른 블록만"          # 이름으로 하나
 npm run lint
@@ -61,7 +61,10 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 - `src/data/stages.json`: 실제 스테이지 10개. `src/data/stages.ts`가 형식을 검사해서 읽어요. 지금 화면은 디자인 예시인 `sampleStages.json`을 써요.
 - `src/game/rules/board.ts`: 지금 화면이 쓰는 임시 규칙이에요. 3단계에서 Phaser 판을 붙일 때 위의 규칙으로 바꿔요.
 - `src/game/session.ts`: 한 판의 진행. 저장은 콜백으로만 알려요.
-- `src/services`: Firebase 연결과 localStorage.
+- `src/services/save.ts`: 세이브 저장. `loadSave(uid)`, `finishRun(result)`, `flush()`를 쓰고 `subscribeSave`로 바뀐 값을 들어요. 이 기기에 먼저 저장하고, 서버에는 트랜잭션으로 합쳐서 써요. 화면과는 아직 연결하지 않았어요.
+- `src/services/saveData.ts`: 세이브 형식, 코인 계산, 합치기. 순수 함수만 있어요.
+- `src/services/local.ts`: localStorage를 쓰는 유일한 곳. 막히면 메모리로 대신해요.
+- `src/services/errors.ts`: 오류 코드를 화면 문장으로 바꾸고, 8초까지만 기다려요.
 - `firestore.rules`: 보안 규칙. `docs/PRD.md`의 코드와 똑같이 유지해요. 식을 1,000개까지만 계산할 수 있어서, 검사를 더할 때는 `npm run test:rules`로 꼭 확인해요.
 - `firebase.test.json`: 규칙 테스트 전용 포트. 개발용 에뮬레이터의 데이터를 지우지 않게 나눠 뒀어요.
 - `tools/seed`: 예시 랭킹. 에뮬레이터 주소가 아니면 바로 멈춰요.

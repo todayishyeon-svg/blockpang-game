@@ -24,7 +24,7 @@ export interface Player {
   settings: Record<SettingKey, boolean>;
 }
 
-const KEY = 'player.v1';
+const KEY = 'blockpang:player.v1';
 const emptyStages = (): StageRecord[] => Array.from({ length: LAST_STAGE }, () => ({ stars: 0, best: 0 }));
 
 /** 처음 시작할 때와 기록을 지웠을 때의 값. */

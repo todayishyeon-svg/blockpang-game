@@ -1,0 +1,145 @@
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import type { Notice } from './errors';
+import { describeError, withTimeout } from './errors';
+import { db } from './firebase';
+import type { LocalSave } from './local';
+import { localSave } from './local';
+import type { RunResult, Save } from './saveData';
+import { addRun, isRunResult, mergeSaves, newSave, parseSave, sameSave } from './saveData';
+
+export { coinsOf, mergeSaves } from './saveData';
+export type { ItemCount, Progress, RunResult, Save } from './saveData';
+
+export interface SaveState {
+  /** 이 기기에 기록이 없고 서버도 아직 답하지 않았으면 null */
+  save: Save | null;
+  /** 서버에 아직 보내지 못한 것이 있다. */
+  pending: boolean;
+  syncing: boolean;
+  notice: Notice | null;
+}
+
+const EMPTY: SaveState = { save: null, pending: false, syncing: false, notice: null };
+let uid: string | null = null;
+let state = EMPTY;
+let stopCurrent: (() => void) | null = null;
+const listeners = new Set<() => void>();
+
+export const getSaveState = () => state;
+export function subscribeSave(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** 계정을 바꾼 뒤 늦게 온 결과는 화면에 알리지 않는다. */
+function publish(owner: string, patch: Partial<SaveState>) {
+  if (owner !== uid) return;
+  state = { ...state, ...patch };
+  listeners.forEach((notify) => notify());
+}
+
+/** 이 기기의 기록에 서버 기록을 합친다. 닉네임은 보내지 못한 것이 있을 때만 이 기기의 값을 쓴다. */
+function combine(local: LocalSave, server: Save): Save {
+  const nickname = local.pending && !local.tempName ? local.save.nickname : server.nickname;
+  return { version: 1, nickname, ...mergeSaves(local.save, server) };
+}
+
+/** 서버의 세이브를 읽어 합친 뒤 달라진 것이 있을 때만 쓴다. 저장된 값을 돌려준다. */
+function writeServer(owner: string, fresh: Save): Promise<Save> {
+  const ref = doc(db, 'saves', owner);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const server = snapshot.exists() ? parseSave(snapshot.data()) : null;
+    // 모르는 형식(새 버전 앱이 쓴 값 등)은 덮어쓰지 않는다.
+    if (snapshot.exists() && !server) throw new Error('서버 세이브의 형식이 달라요');
+    // 다시 시도할 때마다 이 기기의 최신 기록을 읽는다.
+    const local = localSave(owner).read();
+    const merged = server ? (local ? combine(local, server) : server) : (local?.save ?? fresh);
+    if (!server || !sameSave(server, merged)) transaction.set(ref, { ...merged, updatedAt: serverTimestamp() });
+    return merged;
+  });
+}
+
+let started = 0;
+let applied = 0;
+let active: { owner: string; sent: string; done: Promise<SaveState> } | null = null;
+
+/** 서버에 저장된 값을 이 기기에 반영한다. 그사이 새로 깬 판이 있으면 미전송 표시가 남는다. */
+function applyServer(owner: string, order: number, server: Save) {
+  // 8초를 넘긴 옛 요청이 더 새 요청보다 늦게 도착했다. 새 결과에 이미 들어 있다.
+  if (order < applied) return;
+  applied = order;
+  const slot = localSave(owner);
+  const local = slot.read();
+  const save = local ? combine(local, server) : server;
+  const pending = !sameSave(save, server);
+  slot.write({ save, pending, runId: local?.runId ?? null, tempName: false });
+  publish(owner, { save, pending, ...(pending ? {} : { notice: null }) });
+}
+
+/** 실패해도 예외를 던지지 않고 notice로 알린다. */
+function sync(owner: string, action: 'read' | 'save'): Promise<SaveState> {
+  const sent = JSON.stringify(localSave(owner).read());
+  if (active?.owner === owner && active.sent === sent) return active.done;
+  const order = ++started;
+  publish(owner, { syncing: true });
+  // 시간 초과 뒤에 늦게 성공해도 반영되도록 기다리는 것과 반영하는 것을 나눈다.
+  const work = writeServer(owner, newSave()).then((server) => applyServer(owner, order, server));
+  const finish = (notice: Notice | null) => {
+    const latest = active === current;
+    if (latest) active = null;
+    if (latest) publish(owner, { syncing: false, notice });
+    return state;
+  };
+  const current = { owner, sent, done: withTimeout(work).then(() => finish(null), (error: unknown) => finish(describeError(error, action))) };
+  active = current;
+  return current.done;
+}
+
+export interface LoadedSave {
+  /** 이 기기에 있던 기록. 없으면 null */
+  save: Save | null;
+  /** 서버와 합친 결과. subscribeSave로도 알린다. */
+  synced: Promise<SaveState>;
+  /** 화면을 떠나거나 계정을 바꿀 때 부른다. 인터넷 연결 이벤트를 해제한다. */
+  stop(): void;
+}
+
+/** 앱을 열거나 로그인했을 때 부른다. 미전송 기록도 이때 함께 보낸다. 인터넷이 다시 연결되면 flush를 부른다. */
+export function loadSave(owner: string): LoadedSave {
+  stopCurrent?.();
+  uid = owner;
+  const onOnline = () => void flush();
+  window.addEventListener('online', onOnline);
+  const stop = () => {
+    window.removeEventListener('online', onOnline);
+    if (stopCurrent !== stop) return;
+    stopCurrent = null;
+    publish(owner, EMPTY);
+    uid = null;
+  };
+  stopCurrent = stop;
+  const local = localSave(owner).read();
+  publish(owner, { ...EMPTY, save: local?.save ?? null, pending: local?.pending ?? false });
+  return { save: local?.save ?? null, synced: sync(owner, local?.pending ? 'save' : 'read'), stop };
+}
+
+/** 미전송 기록을 서버에 보낸다. 보낼 것이 없으면 서버를 부르지 않는다. */
+export async function flush(): Promise<SaveState> {
+  return uid !== null && localSave(uid).read()?.pending ? sync(uid, 'save') : state;
+}
+
+/** 끝난 판을 이 기기에 먼저 반영하고 서버에 저장한다. 같은 runId는 한 번만 반영한다. */
+export async function finishRun(result: RunResult): Promise<SaveState> {
+  if (uid === null) throw new Error('loadSave를 먼저 불러야 해요');
+  if (!isRunResult(result)) throw new RangeError('판 결과의 형식이 잘못됐어요');
+  const slot = localSave(uid);
+  const local = slot.read() ?? { save: newSave(), pending: false, runId: null, tempName: true };
+  if (local.runId !== result.runId) {
+    const save = addRun(local.save, result);
+    const pending = local.pending || !sameSave(save, local.save);
+    slot.write({ ...local, save, pending, runId: result.runId });
+    publish(uid, { save, pending });
+  }
+  return flush();
+}
