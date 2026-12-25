@@ -20,6 +20,7 @@ import { isNickname } from '../services/saveData';
 import './SettingsScreen.css';
 
 const SWITCHES: [keyof Settings, string][] = [['bgm', '배경음'], ['sfx', '효과음'], ['vibration', '진동']];
+const CONTACT = 'evasense@naver.com';
 const NICKNAME_MIN = 2;
 const NICKNAME_MAX = 10;
 
@@ -110,7 +111,7 @@ export function SettingsScreen() {
         </section>
 
         <section aria-label="기타" className="card settings-list">
-          <div className="settings-row"><span>문의</span><span className="soft settings-value">준비하고 있어요</span></div>
+          <a className="settings-row" href={`mailto:${CONTACT}?subject=${encodeURIComponent('블록팡 문의')}`}><span>문의</span><span className="soft settings-value">{CONTACT}</span></a>
           <button type="button" className="settings-row danger" onClick={() => setAsking('erase')}>기록 삭제<Icon name="next" size={20} /></button>
         </section>
       </div>

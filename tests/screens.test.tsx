@@ -374,6 +374,11 @@ describe('설정', () => {
     await waitFor(() => expect(server.docs.get('saves/me')?.nickname).toBe('새이름'));
   });
 
+  it('문의를 누르면 메일을 쓸 수 있다', async () => {
+    await open('/settings');
+    expect(screen.getByRole('link', { name: /^문의/ }).getAttribute('href')).toMatch(/^mailto:[^@?]+@[^@?]+\?subject=/);
+  });
+
   it('스위치 설정은 다시 열어도 남는다', async () => {
     await open('/settings');
     await press('배경음', 'switch');
