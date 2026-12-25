@@ -1,10 +1,22 @@
-import { getApps, initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import type { FirebaseApp } from 'firebase/app';
+import { deleteApp, getApps, initializeApp } from 'firebase/app';
+import type { Auth } from 'firebase/auth';
+import { browserPopupRedirectResolver, connectAuthEmulator, getAuth, initializeAuth, inMemoryPersistence, signOut } from 'firebase/auth';
+import type { Firestore } from 'firebase/firestore/lite';
 import { connectFirestoreEmulator, getFirestore, setLogLevel } from 'firebase/firestore/lite';
 import { env } from '../app/env';
 
+const MERGE_APP = 'merge';
+
+/** 개발과 테스트에서는 실제 프로젝트 대신 에뮬레이터에 연결한다. 앱을 만든 직후 한 번만 부른다. */
+function connectEmulators(target: Auth, store: Firestore) {
+  if (!env.useEmulator) return;
+  connectAuthEmulator(target, `http://127.0.0.1:${env.ports.auth}`, { disableWarnings: true });
+  connectFirestoreEmulator(store, '127.0.0.1', env.ports.firestore);
+}
+
 // 개발 서버가 이 파일을 다시 불러와도 이미 만든 앱을 그대로 쓴다.
-const [existing] = getApps();
+const existing = getApps().find(({ name }) => name !== MERGE_APP);
 // SDK의 경고에는 사용자 번호가 든 주소가 찍힌다. 실패는 errors.ts가 화면에 알린다.
 setLogLevel('error');
 const app = existing ?? initializeApp(env.firebase);
@@ -12,9 +24,21 @@ export const auth = getAuth(app);
 // 가벼운 SDK를 쓴다. 기본 SDK는 모든 요청을 한 줄로 세워서, 답이 없는 구매 하나가 그 뒤의 확인과 저장까지 막는다.
 // 오프라인 캐시는 없다. 보조 저장은 src/services/local.ts가 맡는다.
 export const db = getFirestore(app);
+if (!existing) connectEmulators(auth, db);
 
-// 포트는 firebase.json과 같아야 한다. 연결은 앱을 처음 만들 때 한 번만 한다.
-if (env.useEmulator && !existing) {
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+export interface MergeApp { auth: Auth; db: Firestore; close(): Promise<void> }
+
+/** 게스트로 남은 채 기존 계정에 로그인해 볼 보조 앱. 로그인은 메모리에만 둬서 새로고침하면 사라진다. */
+export function openMergeApp(): MergeApp {
+  const second: FirebaseApp = initializeApp(env.firebase, MERGE_APP);
+  const secondAuth = initializeAuth(second, { persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver });
+  const secondDb = getFirestore(second);
+  connectEmulators(secondAuth, secondDb);
+  return {
+    auth: secondAuth, db: secondDb,
+    async close() {
+      await signOut(secondAuth).catch(() => {});
+      await deleteApp(second).catch(() => {});
+    },
+  };
 }

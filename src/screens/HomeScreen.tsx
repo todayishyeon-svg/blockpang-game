@@ -6,14 +6,14 @@ import { useGame } from '../app/hooks';
 import { LAST_STAGE, currentStage, isOpen, totalScore, totalStars } from '../app/progress';
 import { closeRun, isRunDamaged, isTouched, readRun } from '../app/run';
 import { PLATES, UI } from '../assets';
-import { Button, TileLink } from '../components/Button';
+import { Button, LinkButton, TileLink } from '../components/Button';
 import { Frame } from '../components/Frame';
 import { Icon } from '../components/Icon';
 import { CoinAmount, formatNumber } from '../components/parts';
 import { SaveNotice } from '../components/SaveNotice';
 import { useToast } from '../components/Toast';
 import { STAGES } from '../data/stages';
-import { canPersist, subscribeStorage } from '../services/local';
+import { canPersist, localPendingMerge, subscribeStorage } from '../services/local';
 import { coinsOf } from '../services/save';
 import './HomeScreen.css';
 
@@ -79,6 +79,7 @@ export function HomeScreen() {
 
       <div className="home-notices">
         <SaveNotice />
+        {guest && localPendingMerge.read() && <section aria-label="기록 합치기" className="notice"><span>기록 합치기를 마저 해 주세요</span><LinkButton to="/link">마저 하기</LinkButton></section>}
         {damaged && <p role="status" className="notice">하던 판을 불러오지 못했어요. 새로 시작해 주세요</p>}
         {!persistent && <p role="status" className="notice">브라우저가 저장을 막고 있어요. 새로고침하면 하던 판이 사라져요</p>}
       </div>

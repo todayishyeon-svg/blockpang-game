@@ -15,6 +15,9 @@
   font-size: 15px; line-height: 22px; font-weight: 700; box-shadow: 0 8px 20px var(--shadow-30);
 }
 .notice > span { flex: 1; }
+.open-browser { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; border-radius: var(--radius-card); background: var(--white); text-align: center; font-size: 15px; line-height: 22px; }
+.open-browser .button { width: 100%; height: 50px; }
+.open-browser .soft { font-size: 14px; line-height: 20px; }
 .status-card { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 28px 20px; text-align: center; }
 .status-card p { font-size: 17px; line-height: 25px; font-weight: 700; }
 .status-card img { width: 84px; height: 84px; }

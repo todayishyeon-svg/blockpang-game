@@ -25,6 +25,17 @@ export function withTimeout<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
+export const codeOf = (error: unknown) => (typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '');
+
+/** 로그인 창이 끝난 까닭. closed는 사용자가 닫은 것이라 알리지 않는다. */
+export function popupFailure(error: unknown): 'closed' | 'blocked' | 'failed' {
+  const code = codeOf(error);
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'closed';
+  return code === 'auth/popup-blocked' ? 'blocked' : 'failed';
+}
+/** Google 계정을 지우기 전에 다시 로그인해야 하는지 */
+export const needsLogin = (error: unknown) => codeOf(error) === 'auth/requires-recent-login';
+
 const KINDS: Record<string, ErrorKind> = {
   'permission-denied': 'permission-denied', unauthenticated: 'unauthenticated', unavailable: 'unavailable',
   'resource-exhausted': 'resource-exhausted', timeout: 'timeout', 'deadline-exceeded': 'timeout',
@@ -46,13 +57,16 @@ const ACCOUNT_FAILED = {
   start: '시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요',
   signOut: '로그아웃하지 못했어요. 다시 시도해 주세요',
   erase: '기록을 다 지우지 못했어요. 다시 시도해 주세요',
+  login: '로그인하지 못했어요. 같은 Google 계정으로 다시 시도해 주세요',
+  link: '연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요',
+  compare: '기존 기록을 불러오지 못했어요. 다시 시도해 주세요',
+  merge: '다 합치지 못했어요. 기록은 그대로 있으니 다시 시도해 주세요',
 };
 
 /** 오류를 화면 문장으로 바꾼다. 원래 오류 내용은 밖으로 내보내지 않는다. savedHere는 이 기기에 기록이 남아 있는지. */
 export function describeError(error: unknown, action: 'read' | 'save' | keyof typeof ACCOUNT_FAILED, savedHere = canPersist()): Notice {
-  const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
-  const kind = KINDS[code.replace(/^firestore\//, '')] ?? 'unknown';
-  if (action === 'start' || action === 'signOut') return { kind, message: ACCOUNT_FAILED[action], retryable: true };
+  const kind = KINDS[codeOf(error).replace(/^firestore\//, '')] ?? 'unknown';
+  if (action !== 'read' && action !== 'save' && action !== 'erase') return { kind, message: ACCOUNT_FAILED[action], retryable: true };
   if (kind === 'permission-denied' || kind === 'unauthenticated') return { kind, message: LOGIN, retryable: false };
   if (action === 'erase') return { kind, message: ACCOUNT_FAILED.erase, retryable: true };
   if (action === 'read') return { kind, message: kind === 'resource-exhausted' && savedHere ? BUSY : READ_FAILED, retryable: true };

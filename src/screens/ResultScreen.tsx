@@ -1,16 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useStage } from '../app/hooks';
 import { LAST_STAGE } from '../app/progress';
 import { closeRun, readRun } from '../app/run';
 import { UI } from '../assets';
-import { Button, GoogleButton, TileLink } from '../components/Button';
+import { Button, LinkButton, TileLink } from '../components/Button';
 import { Frame } from '../components/Frame';
 import { Icon } from '../components/Icon';
 import { Title, formatNumber } from '../components/parts';
 import { SaveNotice } from '../components/SaveNotice';
 import { useToast } from '../components/Toast';
-import { localOfferClosed } from '../services/local';
+import { localOffer } from '../services/local';
 import './ResultScreens.css';
 
 const COMMENT_MAX = 20;
@@ -20,7 +20,10 @@ export function ResultScreen() {
   const { uid, guest, stageId } = useStage();
   // 홈이나 다음을 누르면 저장된 판이 먼저 지워진다. 화면을 떠날 때까지는 들어올 때의 판을 보여 준다.
   const [run] = useState(() => readRun(uid));
-  const [offerClosed, setOfferClosed] = useState(() => localOfferClosed(uid).read() === true);
+  // 별 3개를 처음 받은 판에서만 권한다. 새로고침해도 그 판이면 다시 보인다.
+  const [offered, setOffered] = useState(() => localOffer(uid).read());
+  const offerLink = guest && run?.reward && run.game.stars === 3 && (offered === null || offered === run.runId);
+  useEffect(() => { if (offerLink) localOffer(uid).write(run.runId); }, [offerLink, run, uid]);
   const navigate = useNavigate();
   const { toast, showToast } = useToast(110);
   const [comment, setText] = useState('');
@@ -28,7 +31,6 @@ export function ResultScreen() {
 
   const { score, stars } = run.game;
   const { coins, newStars, isBest } = run.reward;
-  const offerLink = stars === 3 && guest && !offerClosed;
   const last = stageId === LAST_STAGE;
   const next = () => {
     closeRun(uid);
@@ -36,8 +38,8 @@ export function ResultScreen() {
   };
 
   const closeOffer = () => {
-    localOfferClosed(uid).write(true);
-    setOfferClosed(true);
+    localOffer(uid).write(true);
+    setOffered(true);
   };
   const share = async () => {
     const url = window.location.origin;
@@ -84,7 +86,7 @@ export function ResultScreen() {
           <section aria-label="계정 연결 권유" className="card success-offer">
             <p><b>별 3개 기록, 지키고 싶다면</b><br />지금은 이 브라우저에만 있어요</p>
             <button type="button" aria-label="다시 보지 않기" onClick={closeOffer}><Icon name="close" size={24} /></button>
-            <GoogleButton />
+            <LinkButton to="/link" state={{ from: `/result/${stageId}` }}><Icon name="person" size={20} />Google 계정에 연결</LinkButton>
           </section>
         )}
       </div>

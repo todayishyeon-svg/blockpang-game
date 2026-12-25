@@ -4,7 +4,7 @@ import { useGame } from '../app/hooks';
 import { usePreview } from '../app/preview';
 import { totalScore } from '../app/progress';
 import { BLOCKS } from '../assets';
-import { Button, GoogleButton } from '../components/Button';
+import { Button, LinkButton } from '../components/Button';
 import { Dialog } from '../components/Dialog';
 import { Frame } from '../components/Frame';
 import { Icon } from '../components/Icon';
@@ -71,8 +71,8 @@ function RankingList({ rows }: { rows: RankingRow[] }) {
       <div className="ranking-floor" />
       {guest ? (
         <div role="group" aria-label="순위 참여 안내" className="ranking-me guest">
-          <p><b>게스트는 보기만 할 수 있어요</b><br />계정 연결은 10단계에서 열려요</p>
-          <GoogleButton bare>연결하기</GoogleButton>
+          <p><b>게스트는 보기만 할 수 있어요</b><br />계정을 연결하면 순위에 올라요</p>
+          <LinkButton look="primary" className="small" to="/link" state={{ from: '/ranking' }}>연결하기</LinkButton>
         </div>
       ) : (
         <div role="group" aria-label="내 순위" className="ranking-me">

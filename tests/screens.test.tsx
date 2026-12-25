@@ -17,14 +17,29 @@ const server = vi.hoisted(() => ({
   user: undefined as { uid: string; isAnonymous: boolean } | null | undefined,
   docs: new Map<string, Record<string, unknown>>(), fail: new Map<string, string>(), log: [] as string[], made: 0,
   hang: false, heard: new Set<(user: unknown) => void>(),
+  /** 로그인 창에서 고를 계정. 창을 연 순서는 log에 남는다. */
+  google: { uid: 'google', isAnonymous: false }, taken: false,
 }));
 const attempt = vi.hoisted(() => (work: string) => {
   const code = server.fail.get(work);
   if (code) throw Object.assign(new Error('비밀 내용'), { code });
 });
 const emit = vi.hoisted(() => (user: typeof server.user) => { server.user = user; server.heard.forEach((hear) => hear(user)); });
-vi.mock('../src/services/firebase', () => ({ db: {}, auth: { get currentUser() { return server.user ?? null; } } }));
+vi.mock('../src/services/firebase', () => ({
+  db: {}, auth: { get currentUser() { return server.user ?? null; } },
+  openMergeApp: () => ({ auth: 'merge', db: {}, close: async () => { server.log.push('close'); } }),
+}));
 vi.mock('firebase/auth', () => ({
+  GoogleAuthProvider: class { setCustomParameters() {} static credentialFromError() { return null; } },
+  signInWithPopup: async (auth: unknown) => { server.log.push('popup'); attempt('popup'); if (auth !== 'merge') emit(server.google); return { user: server.google }; },
+  linkWithPopup: async (user: { uid: string }) => {
+    server.log.push('popup'); attempt('popup');
+    if (server.taken) throw Object.assign(new Error('비밀 내용'), { code: 'auth/credential-already-in-use' });
+    server.user = { uid: user.uid, isAnonymous: false };
+    return { user: { ...server.user, getIdToken: async () => 'token' } };
+  },
+  reauthenticateWithPopup: async () => { server.log.push('popup'); attempt('popup'); server.fail.delete('account'); },
+  updateCurrentUser: async (_: unknown, user: typeof server.user) => emit(user),
   onAuthStateChanged: (_: unknown, hear: (user: unknown) => void) => {
     server.heard.add(hear);
     if (server.user !== undefined) void Promise.resolve().then(() => server.heard.has(hear) && hear(server.user));
@@ -37,6 +52,7 @@ vi.mock('firebase/auth', () => ({
 vi.mock('firebase/firestore/lite', () => ({
   doc: (_: unknown, ...path: string[]) => path.join('/'),
   serverTimestamp: () => 'NOW',
+  getDoc: async (path: string) => { attempt(`get ${path}`); const data = server.docs.get(path); return { exists: () => data !== undefined, data: () => data }; },
   runTransaction: async (_: unknown, work: (tx: object) => Promise<unknown>) => {
     if (server.hang) await new Promise(() => {});
     const writes: (() => void)[] = [];
@@ -149,7 +165,7 @@ const READ_FAILED = '기록을 불러오지 못했어요. 다시 시도해 주�
 
 beforeEach(() => {
   localStorage.clear();
-  Object.assign(server, { user: null, made: 0, hang: false, log: [] });
+  Object.assign(server, { user: null, made: 0, hang: false, log: [], taken: false });
   server.docs.clear(); server.fail.clear(); server.heard.clear();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); expect(server.heard.size).toBe(0); });
@@ -210,20 +226,54 @@ describe('로그인', () => {
     await press('게스트로 시작');
     expect(screen.getByRole('alert').textContent).toContain('시작하지 못했어요');
     server.fail.clear();
-    await press('다시 시도');
+    await press('게스트로 시작');
     expect(await screen.findByRole('navigation', { name: '홈 메뉴' })).toBeTruthy();
   });
 
-  it('답을 기다리는 동안 다시 눌러도 계정은 하나만 만든다. Google 버튼은 10단계라고 알린다', async () => {
+  it('Google로 시작한다. 창이 막히면 허용 방법을 알리고, 닫으면 조용히 돌아온다', async () => {
+    await open('/start?next=/ranking');
+    server.fail.set('popup', 'auth/popup-blocked');
+    await press('Google로 계속하기');
+    expect(screen.getByRole('alert').textContent).toContain('이 사이트의 팝업을 허용');
+    for (const code of ['auth/popup-closed-by-user', 'auth/cancelled-popup-request']) {
+      server.fail.set('popup', code);
+      await press(/Google로 계속하기|다시 시도/);
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+    server.fail.set('popup', 'auth/internal-error');
+    await press('Google로 계속하기');
+    expect(screen.getByRole('alert').textContent).toContain('시작하지 못했어요');
+    server.fail.clear();
+    await press('Google로 계속하기');
+    expect(await screen.findByRole('heading', { name: '랭킹' })).toBeTruthy();
+    expect(where).toBe('/ranking');
+    expect(server.made).toBe(0);
+  });
+
+  it.each([
+    'Mozilla/5.0 (Linux; Android 14; SM-S911N; wv) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 KAKAOTALK/2410900',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0',
+  ])('앱 속 브라우저에서는 Google 버튼 대신 여는 방법을 보여 준다: %s', async (agent) => {
+    const agents = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent);
     await open('/start');
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Google로 계속하기.*10단계에서 연결해요/ }).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '브라우저로 열기' })).toBeTruthy();
+    await press('게스트로 시작');
+    await screen.findByRole('navigation', { name: '홈 메뉴' });
+    await open('/link');
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).not.toContain('Google 계정에 연결');
+    agents.mockRestore();
+  });
+
+  it('답을 기다리는 동안 다시 눌러도 계정은 하나만 만든다', async () => {
+    await open('/start');
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     server.hang = true;
     const clicker = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await clicker.click(screen.getByRole('button', { name: '게스트로 시작' }));
     expect(screen.getByRole<HTMLButtonElement>('button', { name: '시작하는 중이에요' }).disabled).toBe(true);
     await act(() => vi.advanceTimersByTimeAsync(8000));
-    await clicker.click(screen.getByRole('button', { name: '다시 시도' }));
+    await clicker.click(screen.getByRole('button', { name: '게스트로 시작' }));
     expect(server.made).toBe(1);
   });
 });
@@ -395,6 +445,17 @@ describe('한 판의 흐름', () => {
     expect(screen.queryByText(/별 3개 기록/)).toBeNull();
     await reload();
     expect(screen.getByRole('heading', { name: '스테이지 1 성공!' })).toBeTruthy();
+    expect(screen.queryByText(/별 3개 기록/)).toBeNull();
+  });
+
+  it('연결 권유는 처음 별 3개를 받은 판에서만 보인다', async () => {
+    put({ stages: cleared(1), replayClears: 1 });
+    putSession(sessionOf(1, 3000));
+    await open('/result/1');
+    await reload();
+    expect(screen.getByText(/별 3개 기록/)).toBeTruthy();
+    putSession({ ...sessionOf(1, 3000), runId: 'next' });
+    await reload();
     expect(screen.queryByText(/별 3개 기록/)).toBeNull();
   });
 
@@ -760,9 +821,106 @@ describe('설정', () => {
     await press('로그아웃');
     expect((await screen.findByRole('alert')).textContent).toBe('로그아웃하지 못했어요. 다시 시도해 주세요');
     server.fail.clear();
-    await press('다시 시도');
+    await user.click(dialog().getByRole('button', { name: '다시 시도' }));
     await waitFor(() => expect(where).toBe('/start'));
     expect(Object.keys(localStorage)).toEqual(['blockpang:v2:me:save']);
+  });
+
+  it('Google 계정에 보내지 못한 기록이 있으면 먼저 보내고, 못 보내면 로그아웃하기 전에 알린다', async () => {
+    server.user = GOOGLE;
+    const waiting = () => localStorage.setItem('blockpang:v2:me:save', JSON.stringify({ save: saveOf({ replayClears: 5 }), pending: true, runId: null, tempName: false }));
+    waiting();
+    server.fail.set('get saves/me', 'unavailable');
+    await open('/settings');
+    await press('로그아웃');
+    expect((await screen.findByRole('dialog')).textContent).toContain('아직 보내지 못한기록이 있어요');
+    expect(server.log).toEqual([]);
+    server.fail.clear();
+    await press('다시 보내기');
+    await waitFor(() => expect(where).toBe('/start'));
+    expect(saveDoc().replayClears).toBe(5);
+    cleanup();
+    server.user = GOOGLE;
+    waiting();
+    server.fail.set('get saves/me', 'unavailable');
+    await open('/settings');
+    await press('로그아웃');
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '그래도 로그아웃' }));
+    await waitFor(() => expect(where).toBe('/start'));
+    expect(localStorage.getItem('blockpang:v2:me:save')).toContain('"pending":true');
+  });
+});
+
+describe('계정 연결', () => {
+  const mine = () => put({ stages: cleared(1), replayClears: 1 });
+  beforeEach(() => { server.user = GUEST; });
+
+  it('설정에서 연결하고, 완료 화면에서 홈으로 간다', async () => {
+    mine();
+    await open('/settings');
+    await press('연결하기', 'link');
+    expect(where).toBe('/link');
+    server.fail.set('popup', 'auth/popup-blocked');
+    await press('Google 계정에 연결');
+    expect(screen.getByRole('alert').textContent).toContain('팝업을 허용');
+    server.fail.clear();
+    await press('다시 시도');
+    expect(await screen.findByRole('heading', { name: '연결했어요' })).toBeTruthy();
+    await press('게임하러 가기');
+    expect(where).toBe('/');
+    expect(screen.getByRole('link', { name: '내 정보와 설정' })).toBeTruthy();
+  });
+
+  it('나중에 하면 온 화면으로 돌아가고, 이미 연결했으면 열리지 않는다', async () => {
+    mine();
+    await open('/ranking');
+    await press('연결하기', 'link');
+    await press('나중에 할게요');
+    expect(where).toBe('/ranking');
+    server.user = GOOGLE;
+    await reload('/link');
+    await waitFor(() => expect(where).toBe('/'));
+  });
+
+  it('다른 기록이 있으면 나란히 보여 주고, 합치면 그 계정으로 바뀐다', async () => {
+    mine();
+    server.taken = true;
+    server.docs.set('saves/google', { ...saveOf({ nickname: '구글이', stages: cleared(3), replayClears: 9 }), updatedAt: 'OLD' });
+    await open('/link');
+    await press('Google 계정에 연결');
+    await press('기존 기록 확인하기');
+    expect(await screen.findByRole('heading', { name: /다른 기록이 있어요/ })).toBeTruthy();
+    expect(screen.getByRole('region', { name: '이 기기' }).textContent).toBe('이 기기총점2,000별2개깬 스테이지1개');
+    expect(screen.getByRole('region', { name: 'Google 계정' }).textContent).toBe('Google 계정총점6,000별6개깬 스테이지3개');
+    await press('두 기록 합치기');
+    expect(await screen.findByRole('heading', { name: '기록을 합쳤어요' })).toBeTruthy();
+    expect(server.docs.has('saves/me')).toBe(false);
+    await press('게임하러 가기');
+    expect(await screen.findByRole('link', { name: '내 정보와 설정' })).toBeTruthy();
+    expect(Object.keys(localStorage)).toEqual(['blockpang:v2:google:save']);
+  });
+
+  it('끊긴 합치기가 있으면 홈에서 알리고 창은 저절로 열지 않는다. 취소하면 카드가 사라진다', async () => {
+    mine();
+    localStorage.setItem('blockpang:v2:pendingMerge', JSON.stringify({ uid: 'me', save: saveOf({ stages: cleared(1), replayClears: 1 }) }));
+    await open('/');
+    expect(screen.getByText('기록 합치기를 마저 해 주세요')).toBeTruthy();
+    await press('마저 하기', 'link');
+    expect(screen.getByRole('button', { name: '기존 기록 확인하기' })).toBeTruthy();
+    expect(server.log).not.toContain('popup');
+    await press('취소');
+    await waitFor(() => expect(where).toBe('/'));
+    expect(screen.queryByText('기록 합치기를 마저 해 주세요')).toBeNull();
+  });
+
+  it('로그인이 풀린 채 끊겼으면 시작 화면에서 알리고, Google로 로그인하면 합친다', async () => {
+    server.user = null;
+    localStorage.setItem('blockpang:v2:pendingMerge', JSON.stringify({ uid: 'gone', save: saveOf({ stages: cleared(2), replayClears: 2 }) }));
+    await open('/');
+    expect(screen.getByText(/기록 합치기를 마저 해 주세요/)).toBeTruthy();
+    await press('Google로 계속하기');
+    expect(await screen.findByRole('heading', { name: '기록을 합쳤어요' })).toBeTruthy();
+    await waitFor(() => expect(server.docs.get('saves/google')).toMatchObject({ stages: cleared(2), replayClears: 2 }));
   });
 });
 
@@ -837,6 +995,21 @@ describe('기록 삭제', () => {
     await remove();
     await waitFor(() => expect(where).toBe('/start'));
     expect([...server.docs.keys()]).toEqual(['rankings/me']);
+  });
+
+  it('로그인한 지 오래된 Google 계정은 다시 로그인한 뒤 이어서 지운다', async () => {
+    server.fail.set('account', 'auth/requires-recent-login');
+    await open('/settings');
+    await remove();
+    expect((await screen.findByRole('alert')).textContent).toContain('다시 로그인하면 이어서 지워요');
+    server.fail.set('popup', 'auth/popup-closed-by-user');
+    await press('다시 로그인');
+    expect(where).toBe('/settings');
+    server.fail.delete('popup');
+    await press('다시 로그인');
+    await waitFor(() => expect(where).toBe('/start'));
+    expect(server.log.at(-1)).toBe('account');
+    expect(server.docs.size).toBe(0);
   });
 
   it('다시 로그인할 수 없는 게스트는 로그아웃으로 마친다', async () => {

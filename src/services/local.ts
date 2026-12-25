@@ -172,8 +172,8 @@ function parseRankings(value: unknown): RankingCache | null {
 
 export const localSession = (uid: string) => slot<Session>(`${uid}:session`, parseSession, (run) => ({ ...run, game: serialize(run.game) }));
 export const localSave = (uid: string) => slot(`${uid}:save`, parseLocalSave);
-/** 결과 화면의 계정 연결 권유를 닫았는지 */
-export const localOfferClosed = (uid: string) => slot(`${uid}:offerClosed`, (value) => (value === true ? value : null));
+/** 결과 화면의 계정 연결 권유. 처음 보여 준 판의 번호이고, 닫았으면 true */
+export const localOffer = (uid: string) => slot(`${uid}:offerClosed`, (value) => (value === true || (typeof value === 'string' && value !== '') ? value : null));
 /** 첫 판의 손가락 안내를 보았는지 */
 export const localGuideSeen = (uid: string) => slot(`${uid}:guideSeen`, (value) => (value === true ? value : null));
 // 아래 셋은 계정이 바뀌어도 이어져야 해서 uid로 나누지 않는다.
@@ -183,6 +183,6 @@ export const localRankings = slot('rankings', parseRankings);
 
 /** 한 계정의 기록을 이 기기에서 지운다. 소리 설정과 랭킹 보관본은 계정의 기록이 아니라서 남긴다. */
 export function clearLocal(uid: string): void {
-  for (const each of [localSession(uid), localSave(uid), localOfferClosed(uid), localGuideSeen(uid)]) each.remove();
+  for (const each of [localSession(uid), localSave(uid), localOffer(uid), localGuideSeen(uid)]) each.remove();
   if (localPendingMerge.read()?.uid === uid) localPendingMerge.remove();
 }

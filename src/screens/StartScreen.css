@@ -1,3 +1,3 @@
 .start-guest { height: 64px; font-size: 24px; }
 .start-google { height: 58px; font-size: 19px; }
-.start-inapp { padding: 14px 16px; border-radius: var(--radius-card); background: var(--white); text-align: center; font-size: 15px; line-height: 22px; }
+.start-merge { justify-content: center; text-align: center; }

@@ -1,0 +1,40 @@
+.link-burst { position: absolute; left: -22px; top: calc(-150px - var(--short) * 0.5); width: 420px; max-width: none; height: 747px; animation: popin 0.5s ease-out; }
+.link-picture { position: absolute; left: 0; right: 0; top: calc(130px - var(--short) * 0.5); height: 190px; }
+.link-picture svg { position: absolute; left: 50%; top: 48px; margin-left: -187.5px; stroke: var(--white); }
+.link-picture img { position: absolute; left: 50%; top: 70px; width: 118px; height: 118px; margin-left: -159.5px; rotate: -8deg; filter: drop-shadow(0 12px 12px var(--shadow-30)); }
+.link-picture img:nth-of-type(2) { margin-left: 41.5px; rotate: 8deg; }
+.link-picture img:nth-of-type(3) { top: 0; width: 76px; height: 76px; margin-left: -37.5px; rotate: none; filter: none; }
+.link-picture.done { top: calc(112px - var(--short) * 0.5); }
+.link-picture.done img { top: 56px; width: 126px; height: 126px; margin-left: -121.5px; rotate: -7deg; filter: none; }
+.link-picture.done img:nth-of-type(2) { margin-left: -4.5px; rotate: 7deg; }
+.link-picture.done img:nth-of-type(3) { top: 0; width: 84px; height: 84px; margin-left: -41.5px; rotate: none; }
+
+.link-card { position: absolute; left: 18px; right: 18px; top: calc(360px - var(--short) * 0.9); display: flex; flex-direction: column; gap: 12px; padding: 28px 20px 20px; box-shadow: 0 10px 26px var(--shadow-18); }
+.link-card h1 { text-align: center; font: 400 30px/39px var(--font-title); color: var(--grape); }
+.link-card > p:not(.alert) { margin-bottom: 10px; text-align: center; font-size: 16px; line-height: 25px; color: var(--ink-soft); }
+.link-card .alert { padding: 0 4px; text-align: center; }
+.link-card .notice { padding: 0; box-shadow: none; }
+.link-card > .button-primary { height: 60px; }
+
+.merge-title { position: absolute; left: 0; right: 0; top: calc(64px - var(--short) * 0.25); text-align: center; }
+.merge-body { top: calc(182px - var(--short) * 0.4); bottom: 178px; display: flex; flex-direction: column; gap: 12px; padding: 0 16px; }
+.merge-card { padding: 16px 16px 20px; }
+.merge-card > div { display: flex; gap: 12px; }
+.merge-card > p { margin-top: 16px; text-align: center; font-size: 16px; line-height: 24px; }
+.merge-record { flex: 1; display: flex; flex-direction: column; align-items: center; padding: calc(16px - var(--short) * 0.05) 10px calc(18px - var(--short) * 0.05); border: 3px solid var(--sky-line); border-radius: var(--radius-card); background: var(--sky-panel); }
+.merge-record.theirs { border-color: var(--gold); background: var(--gold-soft); }
+.merge-record h2 { margin-top: calc(10px - var(--short) * 0.03); font-size: 17px; line-height: 24px; font-weight: 700; }
+.merge-record > div { display: flex; flex-direction: column; align-items: center; margin-top: calc(14px - var(--short) * 0.06); font-size: 15px; line-height: 20px; }
+.merge-record b { font-size: 28px; line-height: 34px; color: var(--grape); }
+.merge-actions { position: absolute; left: 16px; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 12px; }
+.merge-actions .button-primary { height: 62px; font-size: 23px; }
+
+/* 낮은 화면에서도 글과 버튼이 한 번에 보이게 여백을 줄인다. */
+.link-card .open-browser { padding: 0; }
+[data-short] .link-card { top: calc(360px - var(--short)); gap: 8px; padding: 20px 20px 16px; }
+[data-short] .link-card > p:not(.alert) { margin-bottom: 0; }
+[data-short] .merge-body { bottom: 158px; }
+[data-short] .merge-actions { bottom: 20px; }
+[data-short] .merge-card { padding: 12px; }
+[data-short] .merge-card > p { margin-top: 8px; }
+[data-short] .merge-record img { width: 56px; height: 56px; }

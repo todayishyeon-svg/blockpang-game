@@ -130,6 +130,20 @@ export async function transactSave(change: Change, owner: string): Promise<void>
   applyServer(owner, ++started, sentAt, server);
 }
 
+/** 계정을 연결한 뒤 바뀐 것이 없어도 한 번 저장한다. 실패하면 미전송으로 남겨 나중에 보낸다. */
+export async function saveNow(): Promise<SaveState> {
+  if (uid === null) return state;
+  const owner = uid;
+  try {
+    await withTimeout(transactSave((save) => ({ save, write: true }), owner));
+  } catch (error) {
+    const local = localSave(owner).read();
+    if (local) localSave(owner).write({ ...local, pending: true });
+    publish(owner, { pending: true, notice: describeError(error, 'save') });
+  }
+  return state;
+}
+
 /** 쓴 아이템을 이 기기의 세이브에 바로 더한다. 서버에는 판이 끝날 때 보낸다. */
 export function spendItems(spent: Partial<ItemCount>) {
   if (uid === null) return;

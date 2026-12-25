@@ -1,5 +1,6 @@
+/* hidden은 초점이 옮겨 갈 때 화면이 옆으로 밀릴 수 있어서 clip을 쓴다. */
 .frame {
-  position: relative; margin: 0 auto; overflow: hidden; background: var(--bg); color: var(--ink);
+  position: relative; margin: 0 auto; overflow: clip; background: var(--bg); color: var(--ink);
   font: 500 16px/1.5 var(--font-body); word-break: keep-all;
 }
 .frame-rays { position: absolute; left: 50%; max-width: none; translate: -50% 0; pointer-events: none; }

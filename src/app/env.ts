@@ -18,4 +18,5 @@ export function readEnv(source: Record<string, unknown>) {
   return { useEmulator: false, firebase, missing: Object.values(FIREBASE_KEYS).filter((name) => !valueOf(name)) as string[] };
 }
 
-export const env = readEnv(import.meta.env);
+/** 포트는 firebase.json과 같아야 한다. */
+export const env = { ...readEnv(import.meta.env), ports: { auth: 9099, firestore: 8080 } };

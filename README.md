@@ -32,6 +32,7 @@ npm run seed              # 켜져 있는 에뮬레이터에 예시 랭킹 10개
 ```bash
 npm test                                      # 에뮬레이터가 필요 없는 모든 테스트
 npm run test:rules                            # 보안 규칙과 서버 저장 테스트. 전용 에뮬레이터를 다른 포트(8180)에 따로 켰다가 꺼요
+npm run test:auth                             # 계정 연결과 합치기 테스트. test:rules와 같은 포트를 써서 동시에 돌리지 않아요
 npx vitest run tests/save.test.ts             # 파일 하나
 npx vitest run -t "망치는 고른 블록만"          # 이름으로 하나
 npm run lint
@@ -50,15 +51,20 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 
 ## 지금 되는 것
 
-게스트로 시작해서 게임을 하고, 새로고침해도 하던 판을 이어 하고, 모은 코인으로 상점에서 아이템을 사서 쓸 수 있어요. 랭킹은 예시 값이고, Google 연결은 아직 모양만 있어요.
+게스트로 시작해서 게임을 하고, 새로고침해도 하던 판을 이어 하고, 모은 코인으로 상점에서 아이템을 사서 쓸 수 있어요. 게스트 기록을 Google 계정에 연결하거나, 이미 쓰던 계정의 기록과 합칠 수 있어요. 랭킹은 아직 예시 값이에요.
+
+에뮬레이터에서는 진짜 Google 대신 연습용 로그인 창이 열려요. `Add new account`를 눌러 아무 이메일이나 넣으면 돼요.
 
 ## 구조
 
 - `src/app/router.tsx`: 모든 주소. 게임 화면은 시작할 때 내려받아요.
 - `src/app/gates.tsx`: 문지기. 로그인 확인, 세이브 불러오기, 스테이지 번호 검사를 차례대로 하고, 준비된 값만 안쪽 화면에 넘겨요.
 - `src/app/env.ts`: 환경 변수를 읽는 유일한 곳이에요.
+- `src/app/inApp.ts`: 카카오톡 같은 앱 속 브라우저인지 가리는 유일한 곳. 바깥 브라우저를 여는 주소도 만들어요.
 - `src/app/run.ts`: 한 판의 시작, 이어하기, 끝내기. 결과를 세이브에 반영해요.
-- `src/services/auth.ts`: 게스트 시작, 로그아웃, 계정 삭제. 로그인 상태를 `subscribeAuth`로 알려요.
+- `src/services/auth.ts`: 게스트와 Google 시작, 계정 연결, 로그아웃, 계정 삭제. 로그인 상태를 `subscribeAuth`로 알려요.
+- `src/services/link.ts`: 계정 연결과 기록 합치기의 순서. 기존 기록은 보조 Firebase 앱으로 읽고, 합치기를 누를 때까지 기본 앱은 게스트로 남아요.
+- `src/services/pending.ts`: 끊긴 합치기(`pendingMerge`)를 남기고, 로그인할 때마다 이어서 옮겨요. 어디서 끊겨도 다시 하면 같은 결과가 돼요.
 - `src/services/erase.ts`: 기록 삭제. 랭킹, 세이브, 이 기기의 값, 계정 순서로 지워요.
 - `src/game/rules/index.ts`: PRD 게임 규칙의 공개 함수예요. 받은 상태는 바꾸지 않고, 새 상태와 애니메이션용 단계별 기록을 돌려줘요. 난수 상태도 게임 상태 안에 있어서 같은 시드와 같은 행동이면 결과가 같아요.
 - `src/game/GameCanvas.tsx`: Phaser 게임판을 React 화면에 붙이고 떼는 곳이에요. `src/game/scenes/BoardScene.ts`가 규칙의 기록을 순서대로 재생하고, 화면과는 `src/game/bus.ts`의 이벤트로만 이야기해요.

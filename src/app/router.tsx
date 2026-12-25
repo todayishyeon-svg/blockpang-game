@@ -4,6 +4,7 @@ import { Splash } from '../components/Splash';
 import { FailScreen } from '../screens/FailScreen';
 import { GoalSheet } from '../screens/GoalSheet';
 import { HomeScreen } from '../screens/HomeScreen';
+import { LinkScreen } from '../screens/LinkScreen';
 import { ErrorScreen, NotFoundScreen } from '../screens/MessageScreens';
 import { RankingScreen } from '../screens/RankingScreen';
 import { ResultScreen } from '../screens/ResultScreen';
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
           },
           { path: '/ranking', Component: RankingScreen },
           { path: '/settings', Component: SettingsScreen },
+          { path: '/link', Component: LinkScreen },
           { path: '/shop', Component: ShopScreen },
         ],
       },

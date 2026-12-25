@@ -14,7 +14,8 @@
     "emulators": "firebase emulators:start --project demo-block-pang --import .emulator-data --export-on-exit=.emulator-data",
     "seed": "tsx tools/seed/seed.ts",
     "dev:all": "firebase emulators:exec --project demo-block-pang --ui --import .emulator-data --export-on-exit=.emulator-data \"npm run seed && npm run dev\"",
-    "test:rules": "firebase emulators:exec --config firebase.test.json --project demo-block-pang --only firestore \"vitest run --mode rules tests/rules/ --no-file-parallelism\""
+    "test:rules": "firebase emulators:exec --config firebase.test.json --project demo-block-pang --only firestore \"vitest run --mode rules tests/rules/ --no-file-parallelism\"",
+    "test:auth": "firebase emulators:exec --config firebase.test.json --project demo-block-pang --only auth,firestore \"vitest run --mode rules tests/auth/\""
   },
   "dependencies": {
     "firebase": "^13.5.1",
