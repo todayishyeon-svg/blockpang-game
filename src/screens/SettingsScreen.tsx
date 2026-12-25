@@ -19,12 +19,12 @@ import type { Settings } from '../services/local';
 import { localSettings } from '../services/local';
 import { flush, refreshSave, renameSave } from '../services/save';
 import { isNickname } from '../services/saveData';
+import { clip, NICKNAME_MAX, NICKNAME_MIN, textProblem, tidy } from '../services/text';
 import './SettingsScreen.css';
 
 const SWITCHES: [keyof Settings, string][] = [['bgm', '배경음'], ['sfx', '효과음'], ['vibration', '진동']];
 const CONTACT = 'evasense@naver.com';
-const NICKNAME_MIN = 2;
-const NICKNAME_MAX = 10;
+const NAME_HELP = `${NICKNAME_MIN}~${NICKNAME_MAX}자로 적어 주세요`;
 
 /** S8 설정 */
 export function SettingsScreen() {
@@ -34,7 +34,8 @@ export function SettingsScreen() {
   const [settings, setSettings] = useState(() => localSettings.read() ?? { bgm: true, sfx: true, vibration: true });
   /** 고치기 전에는 null. 저장이 실패해도 적은 글은 남는다. */
   const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
+  /** 저장할 수 없는 까닭 */
+  const [invalid, setInvalid] = useState<string | null>(null);
   const [asking, setAsking] = useState<'erase' | 'signOut' | null>(null);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState<Notice | null>(null);
@@ -50,9 +51,10 @@ export function SettingsScreen() {
   };
   const saveName = async (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = name.trim();
-    setInvalid(!isNickname(trimmed));
-    if (!isNickname(trimmed)) return;
+    const trimmed = tidy(name);
+    const problem = isNickname(trimmed) ? textProblem(trimmed) : NAME_HELP;
+    setInvalid(problem);
+    if (problem) return;
     const { pending } = await renameSave(trimmed);
     if (!pending) showToast('닉네임을 저장했어요');
   };
@@ -121,12 +123,12 @@ export function SettingsScreen() {
           <label htmlFor="nickname">닉네임</label>
           <div>
             <input
-              id="nickname" type="text" className="field" maxLength={NICKNAME_MAX} autoComplete="off" aria-describedby="nickname-help" aria-invalid={invalid}
-              value={name} onChange={(e) => { setDraft(e.target.value.slice(0, NICKNAME_MAX)); setInvalid(false); }}
+              id="nickname" type="text" className="field" autoComplete="off" aria-describedby="nickname-help" aria-invalid={invalid !== null}
+              value={name} onChange={(e) => { setDraft(clip(e.target.value, NICKNAME_MAX)); setInvalid(null); }}
             />
             <button type="submit" disabled={syncing} className="button button-primary small press">{syncing ? '저장 중' : '저장'}</button>
           </div>
-          <p id="nickname-help" aria-live="polite" className={invalid ? 'invalid' : 'soft'}>{NICKNAME_MIN}~{NICKNAME_MAX}자로 적어 주세요</p>
+          <p id="nickname-help" aria-live="polite" className={invalid ? 'invalid' : 'soft'}>{invalid ?? NAME_HELP}</p>
         </form>
 
         <SaveNotice />

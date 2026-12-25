@@ -6,8 +6,9 @@ import { deleteAccount, getAuthState, googleProvider, linkGoogle, replaceGuest, 
 import { codeOf, describeError, popupFailure, withTimeout } from './errors';
 import type { MergeApp } from './firebase';
 import { db, openMergeApp } from './firebase';
-import { localPendingMerge } from './local';
+import { localComment, localPendingMerge } from './local';
 import { keepPending } from './pending';
+import { prepareRanking } from './ranking';
 import { holdSave, refreshSave, saveNow } from './save';
 import type { Save } from './saveData';
 import { mergeSaves, parseSave } from './saveData';
@@ -152,7 +153,11 @@ export async function mergeNow(): Promise<void> {
       const snapshot = await transaction.get(ref);
       const theirs = snapshot.exists() ? parseSave(snapshot.data()) : null;
       if (snapshot.exists() && !theirs) throw new Error('서버 세이브의 형식이 달라요');
-      transaction.set(ref, { ...(theirs ? { ...theirs, ...mergeSaves(mine, theirs) } : mine), updatedAt: serverTimestamp() });
+      const merged = theirs ? { ...theirs, ...mergeSaves(mine, theirs) } : mine;
+      const said = localComment(user.uid).read();
+      const writeRanking = await prepareRanking(transaction, otherDb, next.uid, merged, said?.pending ? said.text : null);
+      transaction.set(ref, { ...merged, updatedAt: serverTimestamp() });
+      writeRanking();
     }));
     await replaceGuest(next, async () => {
       // 보내던 게스트의 저장이 지운 문서를 다시 만들지 않게 한다. 새 계정의 저장까지 막지 않게 바꾸기 전에 푼다.

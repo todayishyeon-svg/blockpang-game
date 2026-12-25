@@ -11,9 +11,8 @@ import { Title, formatNumber } from '../components/parts';
 import { SaveNotice } from '../components/SaveNotice';
 import { useToast } from '../components/Toast';
 import { localOffer } from '../services/local';
+import { CommentField } from './CommentField';
 import './ResultScreens.css';
-
-const COMMENT_MAX = 20;
 
 /** S5 성공 */
 export function ResultScreen() {
@@ -26,7 +25,6 @@ export function ResultScreen() {
   useEffect(() => { if (offerLink) localOffer(uid).write(run.runId); }, [offerLink, run, uid]);
   const navigate = useNavigate();
   const { toast, showToast } = useToast(110);
-  const [comment, setText] = useState('');
   if (!run?.reward || run.game.stage.id !== stageId) return <Navigate to="/" replace />;
 
   const { score, stars } = run.game;
@@ -50,7 +48,8 @@ export function ResultScreen() {
         return;
       }
     } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') return;
+      // 사용자가 공유 창을 닫았거나 이미 열려 있다.
+      if (e instanceof DOMException && ['AbortError', 'InvalidStateError'].includes(e.name)) return;
     }
     try {
       await navigator.clipboard.writeText(`${text} ${url}`);
@@ -74,12 +73,7 @@ export function ResultScreen() {
           <div className="success-row"><strong className="soft">이번 점수</strong>{isBest && <span className="success-best">최고 기록</span>}</div>
           <div className="jua success-number">{formatNumber(score)}</div>
           <div className="success-coins"><img src={UI.coin} alt="코인" width={34} height={34} /><b className="jua">+{coins}</b><span>{newStars ? `새 별 ${newStars}개와 성공 보너스` : '성공 보너스'}</span></div>
-          <label htmlFor="comment"><strong>한 줄 소감 (선택)</strong><span className="soft">{comment.length}/{COMMENT_MAX}</span></label>
-          <input
-            id="comment" type="text" className="field" maxLength={COMMENT_MAX} autoComplete="off" placeholder="랭킹에 함께 보여요" aria-describedby="comment-help"
-            value={comment} onChange={(e) => setText(e.target.value.slice(0, COMMENT_MAX))}
-          />
-          <p id="comment-help" className="soft success-help">소감 저장은 11단계에서 연결해요</p>
+          <CommentField uid={uid} guest={guest} />
         </section>
         <SaveNotice />
         {offerLink && (

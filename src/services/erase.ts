@@ -2,7 +2,7 @@ import { doc, runTransaction } from 'firebase/firestore/lite';
 import { deleteAccount } from './auth';
 import { withTimeout } from './errors';
 import { db } from './firebase';
-import { clearLocal } from './local';
+import { clearLocal, localRankings } from './local';
 import { holdSave } from './save';
 
 /**
@@ -20,6 +20,8 @@ export async function eraseRecords(uid: string): Promise<void> {
     }));
     await withTimeout(runTransaction(db, async (transaction) => void transaction.delete(doc(db, 'saves', uid))));
     clearLocal(uid);
+    // 보관한 랭킹에도 내 이름이 남아 있다.
+    localRankings.remove();
     await withTimeout(deleteAccount());
   } finally {
     holdSave(false);

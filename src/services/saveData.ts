@@ -30,6 +30,10 @@ export function coinsOf({ stages, replayClears, bought }: Progress): number {
   return 200 + 50 * stars + 10 * replayClears - spentOn(bought);
 }
 
+/** 랭킹에 쓰는 총점. 스테이지마다 최고 점수를 더한다. firestore.rules의 score와 같다. */
+export const totalOf = ({ stages }: Progress) => Object.values(stages).reduce((sum, { best }) => sum + best, 0);
+export const clearedOf = ({ stages }: Progress) => Object.values(stages).filter(({ stars }) => stars > 0).length;
+
 export const newSave = (): Save => ({
   version: 1, nickname: `블록${String(Math.floor(Math.random() * 10_000)).padStart(4, '0')}`,
   stages: {}, replayClears: 0, bought: noItems(), used: noItems(),

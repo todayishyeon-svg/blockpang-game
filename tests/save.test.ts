@@ -14,7 +14,7 @@ const server = vi.hoisted(() => ({
   /** 값이 있으면 이것이 끝난 뒤에 오류를 던진다 */
   failAfter: null as Promise<void> | null,
 }));
-vi.mock('../src/services/firebase', () => ({ db: {} }));
+vi.mock('../src/services/firebase', () => ({ db: {}, auth: { currentUser: null } }));
 vi.mock('firebase/firestore/lite', () => ({
   doc: (_db: unknown, ...path: string[]) => path.join('/'),
   serverTimestamp: () => 'SERVER_TIME',

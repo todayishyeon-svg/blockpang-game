@@ -3,6 +3,7 @@ import type { GameState } from '../game/rules';
 import { restore, serialize } from '../game/rules';
 import type { Save } from './saveData';
 import { isCount, isRecord, parseSave } from './saveData';
+import { COMMENT_MAX } from './text';
 
 const PREFIX = 'blockpang:v2:';
 /** 저장하지 못한 값. 새로고침하면 사라진다. */
@@ -156,8 +157,8 @@ function parseSettings(value: unknown): Settings | null {
 }
 
 export interface RankingEntry { id: string; nickname: string; totalScore: number; clearedStages: number; comment: string; isSample: boolean; updatedAt: number }
-/** savedAt은 보관한 시각(밀리초) */
-export interface RankingCache { savedAt: number; rows: RankingEntry[] }
+/** savedAt은 보관한 시각(밀리초). mine은 그때 센 내 순위 */
+export interface RankingCache { savedAt: number; rows: RankingEntry[]; mine: { uid: string; total: number; rank: number } | null }
 function parseRankings(value: unknown): RankingCache | null {
   if (!isRecord(value) || !isCount(value.savedAt) || !Array.isArray(value.rows)) return null;
   const rows = value.rows.map((row: unknown): RankingEntry | null => {
@@ -167,8 +168,14 @@ function parseRankings(value: unknown): RankingCache | null {
       && typeof comment === 'string' && typeof isSample === 'boolean' && isCount(updatedAt)
       ? { id, nickname, totalScore, clearedStages, comment, isSample, updatedAt } : null;
   });
-  return rows.every((row) => row !== null) ? { savedAt: value.savedAt, rows } : null;
+  const { mine } = value;
+  const known = isRecord(mine) && typeof mine.uid === 'string' && isCount(mine.total) && isCount(mine.rank) ? { uid: mine.uid, total: mine.total, rank: mine.rank } : null;
+  return rows.every((row) => row !== null) ? { savedAt: value.savedAt, rows, mine: known } : null;
 }
+
+/** 랭킹에 보이는 소감. pending이면 아직 서버에 보내지 않았다. 게스트의 소감은 계정을 연결할 때까지 pending이다. */
+export interface LocalComment { text: string; pending: boolean }
+const parseComment = (value: unknown): LocalComment | null => (isRecord(value) && typeof value.text === 'string' && value.text.length <= COMMENT_MAX && typeof value.pending === 'boolean' ? { text: value.text, pending: value.pending } : null);
 
 export const localSession = (uid: string) => slot<Session>(`${uid}:session`, parseSession, (run) => ({ ...run, game: serialize(run.game) }));
 export const localSave = (uid: string) => slot(`${uid}:save`, parseLocalSave);
@@ -176,6 +183,9 @@ export const localSave = (uid: string) => slot(`${uid}:save`, parseLocalSave);
 export const localOffer = (uid: string) => slot(`${uid}:offerClosed`, (value) => (value === true || (typeof value === 'string' && value !== '') ? value : null));
 /** 첫 판의 손가락 안내를 보았는지 */
 export const localGuideSeen = (uid: string) => slot(`${uid}:guideSeen`, (value) => (value === true ? value : null));
+export const localComment = (uid: string) => slot(`${uid}:comment`, parseComment);
+/** 이 계정이 신고한 사람들 */
+export const localReported = (uid: string) => slot(`${uid}:reported`, (value) => (Array.isArray(value) && value.every((id) => typeof id === 'string') ? (value as string[]) : null));
 // 아래 셋은 계정이 바뀌어도 이어져야 해서 uid로 나누지 않는다.
 export const localPendingMerge = slot('pendingMerge', parsePendingMerge);
 export const localSettings = slot('settings', parseSettings);
@@ -183,6 +193,6 @@ export const localRankings = slot('rankings', parseRankings);
 
 /** 한 계정의 기록을 이 기기에서 지운다. 소리 설정과 랭킹 보관본은 계정의 기록이 아니라서 남긴다. */
 export function clearLocal(uid: string): void {
-  for (const each of [localSession(uid), localSave(uid), localOffer(uid), localGuideSeen(uid)]) each.remove();
+  for (const each of [localSession(uid), localSave(uid), localOffer(uid), localGuideSeen(uid), localComment(uid), localReported(uid)]) each.remove();
   if (localPendingMerge.read()?.uid === uid) localPendingMerge.remove();
 }

@@ -23,13 +23,13 @@ it('정해진 이름으로 저장하고 그대로 읽는다', () => {
   local.localSave('u1').write(record);
   local.localPendingMerge.write({ uid: 'u1', save: saveOf() });
   local.localSettings.write({ bgm: true, sfx: false, vibration: true });
-  local.localRankings.write({ savedAt: 5, rows: [row] });
+  local.localRankings.write({ savedAt: 5, rows: [row], mine: null });
   expect([...storage.data.keys()]).toEqual(['u1:session', 'u1:save', 'pendingMerge', 'settings', 'rankings'].map((name) => `blockpang:v2:${name}`));
   expect(local.localSession('u1').read()).toEqual(session);
   expect(local.localSave('u1').read()).toEqual(record);
   expect(local.localPendingMerge.read()).toEqual({ uid: 'u1', save: saveOf() });
   expect(local.localSettings.read()).toEqual({ bgm: true, sfx: false, vibration: true });
-  expect(local.localRankings.read()).toEqual({ savedAt: 5, rows: [row] });
+  expect(local.localRankings.read()).toEqual({ savedAt: 5, rows: [row], mine: null });
   expect(local.localSave('u2').read()).toBeNull();
   local.localSave('u1').remove();
   expect(local.localSave('u1').read()).toBeNull();

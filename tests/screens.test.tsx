@@ -49,7 +49,9 @@ vi.mock('firebase/auth', () => ({
   signOut: async () => { attempt('signOut'); server.log.push('signOut'); emit(null); },
   deleteUser: async () => { attempt('account'); server.log.push('account'); emit(null); },
 }));
-vi.mock('firebase/firestore/lite', () => ({
+vi.mock('firebase/firestore/lite', async () => ({
+  ...(await import('./firestore.mock')).fakeQueries(server.docs, async (work) => { if (server.gate) await server.gate; attempt(work); }).api,
+  setDoc: async (path: string, data: Record<string, unknown>) => { attempt('report'); if (server.docs.has(path)) throw Object.assign(new Error('비밀 내용'), { code: 'permission-denied' }); server.docs.set(path, data); },
   doc: (_: unknown, ...path: string[]) => path.join('/'),
   serverTimestamp: () => 'NOW',
   getDoc: async (path: string) => { attempt(`get ${path}`); const data = server.docs.get(path); return { exists: () => data !== undefined, data: () => data }; },
@@ -428,7 +430,7 @@ describe('한 판의 흐름', () => {
     server.fail.set('get saves/me', 'unavailable');
     await press('성공하기');
     const input = await screen.findByLabelText<HTMLInputElement>(/한 줄 소감/);
-    await user.type(input, '재밌다');
+    await user.type(input, '재밌다{Enter}');
     expect(await screen.findByText('이 기기에 저장했어요. 연결되면 서버에도 저장할게요')).toBeTruthy();
     server.fail.clear();
     await press('다시 시도');
@@ -946,7 +948,7 @@ describe('기록 삭제', () => {
     await remove();
     await waitFor(() => expect(where).toBe('/start'));
     removeItem.mockRestore();
-    expect([...new Set(server.log)].filter((x) => !/session|offer|guide/.test(x))).toEqual(['rankings/me', 'saves/me', 'blockpang:v2:me:save', 'account']);
+    expect([...new Set(server.log)].filter((x) => !/session|offer|guide|comment|reported|:rankings/.test(x))).toEqual(['rankings/me', 'saves/me', 'blockpang:v2:me:save', 'account']);
     expect(server.docs.size).toBe(0);
     expect(Object.keys(localStorage)).toEqual(['blockpang:v2:other:save']);
   });
@@ -1134,35 +1136,162 @@ describe('상점과 아이템', () => {
   });
 });
 
-describe('랭킹(예시)', () => {
-  beforeEach(() => { server.user = GUEST; put(); });
+describe('랭킹', () => {
+  const rank = (id: string, totalScore: number, patch: object = {}) => server.docs.set(`rankings/${id}`, { nickname: id, totalScore, clearedStages: 1, comment: '', hidden: false, isSample: false, updatedAt: { toMillis: () => 5 }, ...patch });
+  beforeEach(() => {
+    server.user = GOOGLE;
+    put({ nickname: '나야', stages: cleared(2), replayClears: 2 });
+    for (const [id, total] of [['하나', 9000], ['둘', 8000], ['셋', 7000], ['넷', 6000]] as const) rank(id, total);
+    rank('me', 4000, { nickname: '나야' });
+  });
+  const reportOn = async (name: string | RegExp, reason: string) => { await press(name); await press(reason, 'radio'); await press('신고하기'); };
 
-  it('랭킹은 예시라고 알리고, 게스트는 보기만 한다', async () => {
+  it('목록, 내 순위, 불러온 시각을 보여 주고, 내 글과 예시는 신고할 수 없다', async () => {
+    rank('견본', 5000, { isSample: true });
+    rank('숨김', 99_999, { hidden: true });
     await open('/ranking');
-    expect(screen.getAllByText('예시').length).toBeGreaterThan(3);
-    expect(screen.getByText('게스트는 보기만 할 수 있어요')).toBeTruthy();
-    await press('톡톡박사 기록 메뉴');
-    await press('신고하기');
-    expect(screen.getByText('신고는 11단계에서 연결해요')).toBeTruthy();
+    expect(await screen.findByText('내 순위 6위')).toBeTruthy();
+    expect(screen.getByText(/(오전|오후) \d+:\d+ 기준/)).toBeTruthy();
+    expect(screen.queryByText('숨김')).toBeNull();
+    expect(screen.getAllByText('예시')).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /기록 메뉴/ }).map((each) => each.getAttribute('aria-label'))).toEqual(['2위 둘, 8,000점, 기록 메뉴', '1위 하나, 9,000점, 기록 메뉴', '3위 셋, 7,000점, 기록 메뉴', '넷 기록 메뉴']);
   });
 
-  it('불러오는 중, 실패, 다시 시도', async () => {
-    const path = '/ranking';
-    await open(`${path}?state=loading`);
-    expect(screen.getByRole('status').textContent).toBe('불러오는 중이에요');
-    cleanup();
-    await open(`${path}?state=fail`);
-    expect(screen.getByRole('alert').textContent).toContain(READ_FAILED);
+  it('배포 빌드에서는 예시를 보여 주지 않는다', async () => {
+    server.docs.clear();
+    put();
+    rank('견본', 5000, { isSample: true });
+    vi.stubEnv('PROD', true);
+    await open('/ranking');
+    expect(await screen.findByRole('heading', { name: /아직 기록이/ })).toBeTruthy();
+    expect(screen.queryByText('견본')).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
+  it('글은 HTML로 넣지 않는다', async () => {
+    rank('넷', 6000, { nickname: '<b>굵게</b>', comment: '<img src=x onerror=1>' });
+    await open('/ranking');
+    expect(await screen.findByText('<img src=x onerror=1>')).toBeTruthy();
+    expect(screen.getByText('<b>굵게</b>')).toBeTruthy();
+  });
+
+  it('게스트는 보기만 하고, 연결하면 이름을 올릴 수 있다고 알린다', async () => {
+    server.user = GUEST;
+    await open('/ranking');
+    expect((await screen.findByRole('group', { name: '내 순위' })).textContent).toBe('Google 계정에 연결하면이름을 올릴 수 있어요연결하기');
+    await press('연결하기', 'link');
+    expect(where).toBe('/link');
+  });
+
+  it('불러오는 중, 실패, 다시 시도. 새로고침은 30초를 기다린다', async () => {
+    let release = () => {};
+    server.fail.set('list', 'unavailable');
+    await open('/ranking');
+    expect((await screen.findByRole('alert')).textContent).toContain(READ_FAILED);
+    server.fail.clear();
+    server.gate = new Promise<void>((done) => { release = done; });
     await press('다시 시도');
-    expect(where).toBe(path);
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('불러오는 중이에요');
+    await act(async () => release());
+    server.gate = null;
+    expect(await screen.findByText('내 순위 5위')).toBeTruthy();
+    await press('랭킹 새로고침');
+    expect(screen.getByText(/초 뒤에 다시 불러올 수 있어요/)).toBeTruthy();
   });
 
-  it('빈 랭킹에서 스테이지 1로 간다', async () => {
-    await open('/ranking?state=empty');
-    expect(screen.getByRole('heading', { name: /아직 기록이/ })).toBeTruthy();
+  it('비어 있으면 스테이지 1로 안내한다', async () => {
+    server.docs.clear();
+    put();
+    await open('/ranking');
+    expect(await screen.findByRole('heading', { name: /아직 기록이/ })).toBeTruthy();
     await press('스테이지 1 시작하기');
     expect(where).toBe('/stage/1');
+  });
+
+  it('이유를 골라 신고한다. 실패하면 고른 이유가 남고, 두 번째는 이미 신고했다고 알린다', async () => {
+    await open('/ranking');
+    await user.click(await screen.findByRole('button', { name: '넷 기록 메뉴' }));
+    expect(screen.getAllByRole('radio').map((each) => each.parentElement!.textContent)).toEqual(['욕설', '개인정보', '광고', '기타']);
+    expect(dialog().getByRole<HTMLButtonElement>('button', { name: '신고하기' }).disabled).toBe(true);
+    await press('광고', 'radio');
+    server.fail.set('report', 'unavailable');
+    await press('신고하기');
+    expect((await screen.findByRole('alert')).textContent).toContain('신고하지 못했어요');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: '광고' }).checked).toBe(true);
+    server.fail.clear();
+    await press('다시 시도');
+    expect(await screen.findByText('신고했어요. 확인하고 처리할게요')).toBeTruthy();
+    expect(server.docs.get('reports/me_넷')).toMatchObject({ from: 'me', target: '넷', reason: 'spam' });
+    await reportOn('넷 기록 메뉴', '욕설');
+    expect(await screen.findByText('이미 신고했어요')).toBeTruthy();
+  });
+});
+
+describe('소감과 공유', () => {
+  const result = async (guest = false) => {
+    server.user = guest ? GUEST : GOOGLE;
+    put({ stages: { 1: { best: 3050, stars: 3 } }, replayClears: 1 });
+    putSession(sessionOf(1, 3000));
+    await open('/result/1');
+  };
+  const input = () => screen.getByLabelText<HTMLInputElement>(/한 줄 소감/);
+
+  it('칸을 벗어나면 저장하고, 다시 열어도 보인다', async () => {
+    await result();
+    await user.type(input(), '무지개 최고');
+    await user.tab();
+    expect(await screen.findByText('소감을 랭킹에 저장했어요')).toBeTruthy();
+    expect(server.docs.get('rankings/me')).toMatchObject({ comment: '무지개 최고', totalScore: 3050 });
+    await reload();
+    expect(input().value).toBe('무지개 최고');
+  });
+
+  it('쓸 수 없는 글은 걸린 말을 보여 주지 않고 알리며, 저장하지 않는다', async () => {
+    await result();
+    await user.type(input(), '카지노 놀러와{Enter}');
+    expect(screen.getByText('쓸 수 없는 말이 들어 있어요. 다른 말로 바꿔 주세요')).toBeTruthy();
+    expect([input().value, server.docs.has('rankings/me')]).toEqual(['카지노 놀러와', false]);
+    await user.clear(input());
+    await user.type(input(), '01012345678');
+    expect(screen.getByText('전화번호, 이메일, 링크는 쓸 수 없어요')).toBeTruthy();
+  });
+
+  it('게스트의 소감은 연결하면 보인다고 알린다', async () => {
+    await result(true);
+    await user.type(input(), '재밌다{Enter}');
+    expect(screen.getByText('Google 계정에 연결하면 랭킹에 보여요')).toBeTruthy();
+    expect(server.docs.has('rankings/me')).toBe(false);
+  });
+
+  it('닉네임의 금지어를 막고 적은 글을 남긴다', async () => {
+    server.user = GOOGLE;
+    put();
+    await open('/settings');
+    const name = screen.getByLabelText<HTMLInputElement>('닉네임');
+    await user.clear(name);
+    await user.type(name, '병신왕{Enter}');
+    expect(screen.getByText('쓸 수 없는 말이 들어 있어요. 다른 말로 바꿔 주세요')).toBeTruthy();
+    expect([name.value, saveDoc().nickname]).toEqual(['병신왕', '블록팡']);
+  });
+
+  it('공유 창에 스테이지, 점수, 주소를 보낸다. 닫은 것은 오류가 아니고, 지원하지 않으면 복사한다', async () => {
+    const shared = vi.fn<(data: ShareData) => Promise<void>>(async () => {});
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    Object.defineProperty(navigator, 'share', { value: shared, configurable: true });
+    await result();
+    await press('공유');
+    expect(shared.mock.calls[0][0]).toEqual({ title: '블록팡', text: expect.stringMatching(/스테이지 1에서 \d,\d{3}점/), url: window.location.origin });
+    shared.mockRejectedValueOnce(new DOMException('닫음', 'AbortError'));
+    await press('공유');
+    expect(copy).not.toHaveBeenCalled();
+    expect(screen.queryByText(/복사했어요|공유할 수 없어요/)).toBeNull();
+    Reflect.deleteProperty(navigator, 'share');
+    await press('공유');
+    expect(copy.mock.calls[0][0]).toMatch(new RegExp(`스테이지 1에서 \\d,\\d{3}점! ${window.location.origin}`));
+    expect(await screen.findByText('주소를 복사했어요')).toBeTruthy();
+    copy.mockRejectedValueOnce(new Error());
+    await press('공유');
+    expect(await screen.findByText('여기서는 공유할 수 없어요')).toBeTruthy();
   });
 });
 

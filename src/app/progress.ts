@@ -2,6 +2,7 @@ import type { Save } from '../services/save';
 import { LAST_STAGE } from '../services/saveData';
 
 export { LAST_STAGE };
+export { totalOf as totalScore } from '../services/saveData';
 const starsOf = (save: Save, id: number) => save.stages[id]?.stars ?? 0;
 
 /** 1번이거나 앞 스테이지를 깼으면 열려 있다. */
@@ -14,7 +15,6 @@ export function currentStage(save: Save): number {
   return id;
 }
 
-export const totalScore = (save: Save) => Object.values(save.stages).reduce((sum, { best }) => sum + best, 0);
 export const totalStars = (save: Save) => Object.values(save.stages).reduce((sum, { stars }) => sum + stars, 0);
 
 /** 주소의 스테이지 번호. 1~10이 아니면 null */

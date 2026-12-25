@@ -11,7 +11,7 @@ import { fakeStorage, items, run, saveOf } from './save.helpers';
  */
 type Commit = 'lost' | 'denied' | Promise<void>;
 const server = vi.hoisted(() => ({ docs: new Map<string, { data: Record<string, unknown>; version: number }>(), version: 0, writes: 0, down: false, hang: false, commits: [] as Commit[] }));
-vi.mock('../src/services/firebase', () => ({ db: {} }));
+vi.mock('../src/services/firebase', () => ({ db: {}, auth: { currentUser: null } }));
 vi.mock('firebase/firestore/lite', () => ({
   doc: (_db: unknown, ...path: string[]) => path.join('/'),
   serverTimestamp: () => 'NOW',

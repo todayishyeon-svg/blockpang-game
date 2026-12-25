@@ -1,5 +1,5 @@
 /** 합치는 중인 게스트의 기록(pendingMerge). 어디서 끊겨도 다시 할 수 있게, 옮긴 뒤에만 지운다. */
-import { clearLocal, localPendingMerge, localSave, localSession } from './local';
+import { clearLocal, localComment, localPendingMerge, localSave, localSession } from './local';
 import { mergeSaves } from './saveData';
 
 /** 게스트의 지금 기록을 남긴다. */
@@ -30,6 +30,8 @@ export function adoptPending(uid: string, guest: boolean) {
   const runId = run ? (from?.runId ?? null) : (target?.runId ?? from?.runId ?? null);
   localSave(uid).write({ save, pending: true, runId, tempName: target?.pending ? target.tempName : true });
   if (run) localSession(uid).write(run);
+  const said = localComment(pending.uid).read();
+  if (said) localComment(uid).write(said);
   if (guest) keepPending(uid);
   clearLocal(pending.uid);
   if (!guest) localPendingMerge.remove();

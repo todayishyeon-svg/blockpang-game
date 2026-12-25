@@ -51,7 +51,9 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 
 ## 지금 되는 것
 
-게스트로 시작해서 게임을 하고, 새로고침해도 하던 판을 이어 하고, 모은 코인으로 상점에서 아이템을 사서 쓸 수 있어요. 게스트 기록을 Google 계정에 연결하거나, 이미 쓰던 계정의 기록과 합칠 수 있어요. 랭킹은 아직 예시 값이에요.
+게스트로 시작해서 게임을 하고, 새로고침해도 하던 판을 이어 하고, 모은 코인으로 상점에서 아이템을 사서 쓸 수 있어요. 게스트 기록을 Google 계정에 연결하거나, 이미 쓰던 계정의 기록과 합칠 수 있어요. 랭킹에서 상위 50명과 내 순위를 보고, 불쾌한 글을 신고하고, 결과를 친구에게 공유할 수 있어요. 신고를 확인하고 글을 숨기는 방법은 [docs/ADMIN.md](docs/ADMIN.md)에 있어요.
+
+공유 이미지는 자리만 있어요. 1200×630 PNG를 `public/og.png`로 넣어 주세요. 주소는 `index.html`의 og 태그에 있어요.
 
 에뮬레이터에서는 진짜 Google 대신 연습용 로그인 창이 열려요. `Add new account`를 눌러 아무 이메일이나 넣으면 돼요.
 
@@ -72,11 +74,11 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 - `src/services/save.ts`: 세이브 저장. `loadSave(uid)`, `finishRun(result)`, `flush()`를 쓰고 `subscribeSave`로 바뀐 값을 들어요. 이 기기에 먼저 저장하고, 서버에는 트랜잭션으로 합쳐서 써요.
 - `src/services/saveData.ts`: 세이브 형식, 코인 계산, 합치기. 순수 함수만 있어요.
 - `src/services/shop.ts`: 상점 구매. `buy(item)`은 서버에 저장된 뒤에만 코인을 바꾸고, 8초를 넘으면 서버를 다시 읽어 확인해요. 가격은 `saveData.ts`의 `PRICES`에 있고, 보안 규칙의 값과 같은지 테스트가 확인해요.
+- `src/services/ranking.ts`: 랭킹 읽기(5분 보관), 내 순위, 신고. 세이브 트랜잭션에서 랭킹을 함께 쓰는 `prepareRanking`도 여기 있어요.
+- `src/services/text.ts`: 닉네임과 소감의 글자 수와 내용 검사. 금지어는 `src/data/bannedWords.ts`에만 있어요.
 - `src/services/local.ts`: localStorage를 쓰는 유일한 곳. 막히면 메모리로 대신해요.
 - `src/services/errors.ts`: 오류 코드를 화면 문장으로 바꾸고, 8초까지만 기다려요.
 - `firestore.rules`: 보안 규칙. `docs/PRD.md`의 코드와 똑같이 유지해요. 식을 1,000개까지만 계산할 수 있어서, 검사를 더할 때는 `npm run test:rules`로 꼭 확인해요.
 - `firebase.test.json`: 규칙 테스트 전용 포트. 개발용 에뮬레이터의 데이터를 지우지 않게 나눠 뒀어요.
 - `tools/seed`: 예시 랭킹. 에뮬레이터 주소가 아니면 바로 멈춰요.
 - `src/components/Frame.tsx`: 375×812 디자인을 화면에 맞추는 틀. 모자란 높이를 CSS 변수 `--short`로 줘요.
-
-서버가 없어 생기지 않는 상태는 개발 서버에서 주소로 볼 수 있어요: `/ranking?state=loading|empty|fail`

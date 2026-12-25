@@ -1,11 +1,13 @@
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore/lite';
 import type { Notice } from './errors';
 import { describeError, withTimeout } from './errors';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import type { LocalSave } from './local';
-import { canPersist, localSave } from './local';
+import { canPersist, localComment, localSave } from './local';
+import { prepareRanking } from './ranking';
 import type { ItemCount, RunResult, Save } from './saveData';
-import { addRun, addUsed, isNickname, isRunResult, mergeSaves, newSave, parseSave, sameSave } from './saveData';
+import { addRun, addUsed, isNickname, isRunResult, mergeSaves, newSave, parseSave, sameSave, totalOf } from './saveData';
+import { COMMENT_MAX, textProblem } from './text';
 
 export { coinsOf, mergeSaves } from './saveData';
 export type { ItemCount, Progress, RunResult, Save } from './saveData';
@@ -46,11 +48,21 @@ function combine(local: LocalSave, server: Save): Save {
   return { version: 1, nickname, ...mergeSaves(local.save, server) };
 }
 
-/** 합친 세이브를 받아 저장할 값을 정한다. write가 false여도 보내지 못한 기록이 있으면 쓴다. */
-type Change = (merged: Save) => { save: Save; write: boolean };
+/** 합친 세이브를 받아 저장할 값을 정한다. write가 false여도 보내지 못한 기록이 있으면 쓴다. rank면 총점이 그대로여도 랭킹을 확인한다. */
+type Change = (merged: Save) => { save: Save; write: boolean; rank?: boolean };
+/** 서버에 저장된 값. comment는 이번에 랭킹에 올린 소감이고, 랭킹을 확인하지 않았으면 null */
+interface Written { save: Save; comment: string | null }
 
-/** 서버의 세이브를 읽어 합친 뒤 보내지 못한 것이 있을 때만 쓴다. 합친 값을 돌려준다. */
-function writeServer(owner: string, fresh: Save, change?: Change): Promise<Save> {
+/** 규칙은 Google에 연결한 계정만 랭킹에 쓰게 한다. */
+const isLinked = (owner: string) => auth.currentUser?.uid === owner && !auth.currentUser.isAnonymous;
+/** 아직 랭킹에 올리지 못한 소감 */
+function waitingComment(owner: string): string | null {
+  const said = localComment(owner).read();
+  return said?.pending ? said.text : null;
+}
+
+/** 서버의 세이브를 읽어 합친 뒤 보내지 못한 것이 있을 때만 쓴다. 총점, 닉네임, 소감이 바뀌면 랭킹도 함께 쓴다. */
+function writeServer(owner: string, fresh: Save, change?: Change): Promise<Written> {
   const ref = doc(db, 'saves', owner);
   const sentAt = epoch;
   return runTransaction(db, async (transaction) => {
@@ -63,9 +75,17 @@ function writeServer(owner: string, fresh: Save, change?: Change): Promise<Save>
     const local = localSave(owner).read();
     const merged = server ? (local ? combine(local, server) : server) : (local?.save ?? fresh);
     // 하던 판에서 쓴 아이템은 미전송 표시가 없다. 판이 끝날 때 보낸다.
-    const { save, write } = change?.(merged) ?? { save: merged, write: false };
-    if (write || !server || (local?.pending === true && !sameSave(server, save))) transaction.set(ref, { ...save, updatedAt: serverTimestamp() });
-    return save;
+    const pending = local?.pending === true;
+    const { save, write, rank = pending } = change?.(merged) ?? { save: merged, write: false };
+    const writes = write || !server || (pending && !sameSave(server, save));
+    const moved = writes && (!server || totalOf(server) !== totalOf(save) || server.nickname !== save.nickname);
+    const comment = waitingComment(owner);
+    // 읽기를 모두 마친 뒤에 쓴다.
+    const checked = isLinked(owner) && (rank || moved);
+    const writeRanking = checked ? await prepareRanking(transaction, db, owner, writes ? save : (server ?? save), comment) : null;
+    if (writes) transaction.set(ref, { ...save, updatedAt: serverTimestamp() });
+    writeRanking?.();
+    return { save, comment: checked ? comment : null };
   });
 }
 
@@ -86,7 +106,7 @@ let applied = 0;
 let active: { owner: string; sent: string; done: Promise<SaveState> } | null = null;
 
 /** 서버에 저장된 값을 이 기기에 반영한다. 그사이 새로 깬 판이 있으면 미전송 표시가 남는다. */
-function applyServer(owner: string, order: number, sentAt: number, server: Save) {
+function applyServer(owner: string, order: number, sentAt: number, { save: server, comment }: Written) {
   // 로그아웃하거나 계정을 바꾼 뒤에 온 결과로 지운 기록을 되살리지 않는다. 보내지 못한 표시는 남아서 다음에 다시 보낸다.
   if (owner !== uid || held || sentAt !== epoch) return;
   // 8초를 넘긴 옛 요청이 더 새 요청보다 늦게 도착했다. 새 결과에 이미 들어 있다.
@@ -95,14 +115,17 @@ function applyServer(owner: string, order: number, sentAt: number, server: Save)
   const slot = localSave(owner);
   const local = slot.read();
   const save = local ? combine(local, server) : server;
-  const pending = local?.pending === true && !sameSave(save, server);
+  // 보내는 동안 소감을 고쳤으면 아직 남은 것이다.
+  if (comment !== null && waitingComment(owner) === comment) localComment(owner).write({ text: comment, pending: false });
+  const waiting = isLinked(owner) && totalOf(save) > 0 && waitingComment(owner) !== null;
+  const pending = local?.pending === true && (waiting || !sameSave(save, server));
   slot.write({ save, pending, runId: local?.runId ?? null, tempName: false });
   publish(owner, { save, pending, ...(pending ? {} : { notice: null }) });
 }
 
 /** 실패해도 예외를 던지지 않고 notice로 알린다. */
 function sync(owner: string, action: 'read' | 'save'): Promise<SaveState> {
-  const sent = JSON.stringify(localSave(owner).read());
+  const sent = JSON.stringify([localSave(owner).read(), localComment(owner).read()]);
   publish(owner, { syncing: true });
   if (active?.owner === owner && active.sent === sent) return active.done;
   const order = ++started;
@@ -135,7 +158,7 @@ export async function saveNow(): Promise<SaveState> {
   if (uid === null) return state;
   const owner = uid;
   try {
-    await withTimeout(transactSave((save) => ({ save, write: true }), owner));
+    await withTimeout(transactSave((save) => ({ save, write: true, rank: true }), owner));
   } catch (error) {
     const local = localSave(owner).read();
     if (local) localSave(owner).write({ ...local, pending: true });
@@ -197,7 +220,7 @@ export async function refreshSave(): Promise<SaveState> {
 /** 닉네임을 이 기기에 먼저 반영하고 서버에 저장한다. */
 export async function renameSave(nickname: string): Promise<SaveState> {
   if (uid === null) throw new Error('loadSave를 먼저 불러야 해요');
-  if (!isNickname(nickname)) throw new RangeError('닉네임의 형식이 잘못됐어요');
+  if (!isNickname(nickname) || textProblem(nickname)) throw new RangeError('닉네임의 형식이 잘못됐어요');
   const slot = localSave(uid);
   const local = slot.read() ?? { save: newSave(), pending: false, runId: null, tempName: true };
   if (local.save.nickname !== nickname || local.tempName) {
@@ -205,6 +228,19 @@ export async function renameSave(nickname: string): Promise<SaveState> {
     slot.write({ ...local, save, pending: true, tempName: false });
     publish(uid, { save, pending: true });
   }
+  return flush();
+}
+
+/** 소감을 이 기기에 먼저 남기고 랭킹에 올린다. 게스트의 소감은 계정을 연결할 때 올라간다. */
+export async function saveComment(text: string): Promise<SaveState> {
+  if (uid === null) throw new Error('loadSave를 먼저 불러야 해요');
+  if (text.length > COMMENT_MAX || textProblem(text)) throw new RangeError('소감의 형식이 잘못됐어요');
+  if ((localComment(uid).read()?.text ?? '') === text) return state;
+  localComment(uid).write({ text, pending: true });
+  const local = localSave(uid).read();
+  if (!isLinked(uid) || !local) return state;
+  localSave(uid).write({ ...local, pending: true });
+  publish(uid, { pending: true });
   return flush();
 }
 

@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite
 import { fakeStorage, items, run, saveOf } from '../save.helpers';
 
 const connection = vi.hoisted(() => ({ db: null as unknown }));
-vi.mock('../../src/services/firebase', () => ({ get db() { return connection.db; } }));
+vi.mock('../../src/services/firebase', () => ({ get db() { return connection.db; }, auth: { currentUser: null } }));
 
 let env: RulesTestEnvironment;
 beforeAll(async () => {

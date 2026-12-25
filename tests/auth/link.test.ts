@@ -75,10 +75,12 @@ const DOCS = `http://127.0.0.1:${PORTS.firestore}/v1/projects/demo-block-pang/da
 const accounts = async () => ((await (await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/demo-block-pang/accounts:query`, { method: 'POST', headers: OWNER, body: '{}' })).json()).userInfo ?? []).map((user: { localId: string }) => user.localId) as string[];
 type Value = { integerValue?: string; stringValue?: string; timestampValue?: string; mapValue?: { fields?: Record<string, Value> } };
 const plain = (value: Value): unknown => (value.integerValue !== undefined ? Number(value.integerValue) : value.mapValue ? Object.fromEntries(Object.entries(value.mapValue.fields ?? {}).map(([key, each]) => [key, plain(each)])) : value.stringValue ?? value.timestampValue);
-async function stored(uid: string) {
-  const response = await fetch(`${DOCS}/saves/${uid}`, { headers: OWNER });
-  return response.status === 404 ? null : plain({ mapValue: await response.json() }) as Save & { updatedAt: string };
+async function read<T>(path: string) {
+  const response = await fetch(`${DOCS}/${path}`, { headers: OWNER });
+  return response.status === 404 ? null : plain({ mapValue: await response.json() }) as T;
 }
+const stored = (uid: string) => read<Save & { updatedAt: string }>(`saves/${uid}`);
+const ranked = (uid: string) => read<{ nickname: string; totalScore: number; clearedStages: number; comment: string }>(`rankings/${uid}`);
 
 type App = Awaited<ReturnType<typeof launch>>;
 let storage = fakeStorage();
@@ -156,6 +158,8 @@ async function expectMerged(guest: string, google: string) {
   expect(app.uid()).toBe(google);
   expect(app.getAuthState().user!.guest).toBe(false);
   expect(await stored(google)).toMatchObject(MERGED);
+  expect(await ranked(google)).toMatchObject({ nickname: '구글이', totalScore: 5500, clearedStages: 2 });
+  expect(await ranked(guest)).toBeNull();
   expect(coinsOf((await stored(google))!)).toBe(COINS);
   expect(await stored(guest)).toBeNull();
   expect(await accounts()).toEqual([google]);
@@ -182,8 +186,11 @@ describe('연결', () => {
   it('새 Google 계정에 연결하면 uid가 그대로고, 토큰을 갱신하고, 세이브를 저장한다', async () => {
     const { guest } = await prepare(null);
     const before = (await stored(guest))!.updatedAt;
+    await app.saveComment('게스트 때 적은 말');
+    expect(await ranked(guest)).toBeNull();
     await app.startLink();
     expect(app.getLinkState().phase).toBe('linked');
+    expect(await ranked(guest)).toMatchObject({ nickname: '게스트', totalScore: 2500, clearedStages: 1, comment: '게스트 때 적은 말' });
     expect(app.getAuthState().user).toEqual({ uid: guest, guest: false });
     expect(app.primary.currentUser!.uid).toBe(guest);
     const { claims } = await app.primary.currentUser!.getIdTokenResult();
