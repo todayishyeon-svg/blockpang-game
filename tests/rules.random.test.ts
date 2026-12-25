@@ -3,7 +3,7 @@ import type { Block, GameState, Result, Step } from '../src/game/rules';
 import { addMoves, applyMove, createGame, findHint, restore, serialize, useHammer, useShuffle } from '../src/game/rules';
 import { CELLS, COLS, findLines } from '../src/game/rules/grid';
 import { randomInt } from '../src/game/rules/random';
-import { STAGES } from './rules.helpers';
+import { STAGES } from '../src/data/stages';
 
 const GAMES = 1000;
 const freeze = (value: unknown): void => {

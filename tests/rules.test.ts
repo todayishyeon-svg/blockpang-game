@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Block, GameState, Special, Stage } from '../src/game/rules';
 import { addMoves, applyMove, createGame, findHint, restore, serialize, useHammer, useShuffle } from '../src/game/rules';
 import { CELLS, areNeighbors, cellAt as at, findLines, findMove, isPlayable, swapMakesLine, swapped } from '../src/game/rules/grid';
+import { STAGES } from '../src/data/stages';
+import { planSpecials } from '../src/game/rules/resolve';
 import type { Put } from './rules.helpers';
-import { LONG, STAGES, line, plainBoard, sorted, stateOf, stepsOf } from './rules.helpers';
+import { LONG, line, plainBoard, sorted, stateOf, stepsOf } from './rules.helpers';
 
 const P = 5;
 const first = (state: GameState, from: number, to: number) => {
@@ -36,7 +38,7 @@ describe('첫 판', () => {
   });
 
   it('잘못된 스테이지는 거절한다', () => {
-    const bad = [{ ...LONG, goal: {} }, { ...LONG, kinds: 5, goal: { collect: { 5: 3 } } }, { ...LONG, goal: { ice: 1 } }, { ...LONG, ice: 22 }, { ...LONG, moves: 0 }];
+    const bad = [{ ...LONG, goal: {} }, { ...LONG, kinds: 5, goal: { collect: { 5: 3 } } }, { ...LONG, goal: { ice: 1 } }, { ...LONG, ice: 22 }, { ...LONG, moves: 0 }, { ...LONG, stars: Array(2) }];
     for (const stage of bad) expect(() => createGame(stage as Stage, 1)).toThrow(RangeError);
   });
 });
@@ -88,6 +90,30 @@ describe('맞춤과 특수 블록 만들기', () => {
     const puts: Put[] = [[4, 0, P], [4, 1, P], [5, 2, P], [4, 3, P], [4, 2, 1], [5, 1, 1], [5, 3, 1], [5, 4, 1]];
     const { created } = first(stateOf(puts), at(5, 2), at(4, 2));
     expect(created?.blocks.map((b) => [b.cell, b.block.special])).toEqual([[at(4, 2), 'row'], [at(5, 2), 'row']]);
+  });
+
+  it.each([[4, 5], [5, 4], [5, 5], [7, 7], [8, 7]])('같은 색이 %i×%i로 뭉쳐도 겹치지 않는 칸에만 특수 블록이 생긴다', (rows, cols) => {
+    const board = plainBoard();
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) board[at(r, c)] = { color: P, special: null };
+    for (const moved of [[], [at(1, 1), at(1, 2)]]) {
+      const cells = planSpecials(board, findLines(board), moved).map((b) => b.cell);
+      expect(cells.every((cell) => Number.isInteger(cell) && board[cell].color === P)).toBe(true);
+      expect(new Set(cells).size).toBe(cells.length);
+      expect(cells.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('무지개로 색 하나를 지운 뒤 4×5로 뭉쳐도 끝까지 처리한다', () => {
+    const board: Block[] = Array.from({ length: CELLS }, (_, cell) => {
+      const [r, c] = [Math.floor(cell / 7), cell % 7];
+      return { color: c < 5 ? ((r - c + 8) % 4 < 2 ? 0 : 1) : 2 + ((r * 2 + c - 5) % 4), special: null };
+    });
+    board[5] = { color: -1, special: 'rainbow' };
+    board[6] = { color: 1, special: null };
+    const { ok, state, steps } = applyMove({ ...createGame(LONG, 1), board }, 5, 6);
+    expect(ok).toBe(true);
+    expect(stepsOf(steps, 'create')[0].blocks.length).toBeGreaterThan(3);
+    expect(Object.keys(state.board)).toHaveLength(CELLS);
   });
 
   it('연쇄에서 생긴 특수 블록은 줄의 가운데 칸에 놓인다', () => {
@@ -333,7 +359,7 @@ describe('힌트와 저장', () => {
   });
 
   it.each<[string, (s: ReturnType<typeof saved>) => unknown]>([
-    ['null', () => null], ['문자열', () => '{}'], ['숫자', () => 1], ['배열', () => []], ['빈 객체', () => ({})],
+    ['null', () => null], ['문자열', () => '{}'], ['숫자', () => 1], ['배열', () => []], ['빈 객체', () => ({})], ['배열에 붙인 값', (s) => Object.assign([], s)], ['별 기준이 빈 배열', (s) => ({ ...s, stage: { ...s.stage, stars: Array(2) } })],
     ['다른 버전', (s) => ({ ...s, version: 2 })], ['스테이지 없음', (s) => ({ ...s, stage: undefined })],
     ['목표 없음', (s) => ({ ...s, stage: { ...s.stage, goal: {} } })], ['얼음보다 큰 목표', (s) => ({ ...s, stage: { ...s.stage, goal: { ice: 13 } } })],
     ['난수 상태', (s) => ({ ...s, rng: -1 })], ['소수 난수', (s) => ({ ...s, rng: 1.5 })],
@@ -344,7 +370,7 @@ describe('힌트와 저장', () => {
     ['움직일 곳 없음', (s) => ({ ...s, board: s.board.map((_: Block, c: number) => ({ color: (Math.floor(c / 7) * 2 + (c % 7)) % 6, special: null })) })],
     ['얼음이 없던 칸의 얼음', (s) => ({ ...s, ice: s.ice.with(0, true) })], ['얼음 값', (s) => ({ ...s, ice: s.ice.with(0, 0) })],
     ['점수 없이 깨진 얼음', (s) => ({ ...s, ice: s.ice.map(() => false) })],
-    ['너무 많은 이동', (s) => ({ ...s, moves: 29 })], ['음수 이동', (s) => ({ ...s, moves: -1 })], ['문자 이동', (s) => ({ ...s, moves: '28' })],
+    ['점수 없이 쓴 이동', (s) => ({ ...s, moves: 27 })], ['너무 많은 이동', (s) => ({ ...s, moves: 29 })], ['음수 이동', (s) => ({ ...s, moves: -1 })], ['문자 이동', (s) => ({ ...s, moves: '28' })],
     ['+3 뒤의 이동', (s) => ({ ...s, movesAdded: true })], ['음수 점수', (s) => ({ ...s, score: -10 })], ['10의 배수가 아닌 점수', (s) => ({ ...s, score: 15 })],
     ['점수보다 많은 제거', (s) => ({ ...s, collected: [5, 0, 0, 0, 0, 0] })], ['제거 수', (s) => ({ ...s, collected: [0, 0, 0] })],
     ['거짓 성공', (s) => ({ ...s, status: 'won', stars: 3 })], ['이동이 남은 실패', (s) => ({ ...s, status: 'lost' })], ['이동 없는 진행', (s) => ({ ...s, moves: 0 })],

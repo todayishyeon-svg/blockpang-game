@@ -34,6 +34,15 @@ npm run typecheck
 npm run build                                 # 타입 검사를 먼저 하고 dist/를 만들어요
 ```
 
+## 난이도 확인
+
+```bash
+npm run simulate                              # 스테이지마다 800판(약 45초)
+npm run simulate -- 100                       # 판 수를 줄여 빠르게
+```
+
+자동 사용자가 스테이지마다 게임을 해 보고 성공률과 점수를 표로 보여 줘요. 예상 성공률과 6%p 넘게 다르거나 최고 점수가 상한(15,000점)에 가까우면 따로 알려 줘요. 판 수가 같으면 결과도 항상 같아요.
+
 ## 지금 되는 것
 
 디자인의 모든 화면이 예시 데이터로 움직여요. Google 로그인, 계정 합치기, 랭킹은 흉내예요. 게임판은 임시로 React가 그리고, 개발 3단계에서 Phaser로 바꿔요. Firestore 규칙은 2단계 전까지 모두 막아 뒀어요.
@@ -44,6 +53,7 @@ npm run build                                 # 타입 검사를 먼저 하고 d
 - `src/app/env.ts`: 환경 변수를 읽는 유일한 곳이에요.
 - `src/app/player.ts`: 계정, 기록, 코인, 하던 판을 담는 저장소. 화면은 `usePlayer()`로 읽어요.
 - `src/game/rules/index.ts`: PRD 게임 규칙의 공개 함수예요. 받은 상태는 바꾸지 않고, 새 상태와 애니메이션용 단계별 기록을 돌려줘요. 난수 상태도 게임 상태 안에 있어서 같은 시드와 같은 행동이면 결과가 같아요.
+- `src/data/stages.json`: 실제 스테이지 10개. `src/data/stages.ts`가 형식을 검사해서 읽어요. 지금 화면은 디자인 예시인 `sampleStages.json`을 써요.
 - `src/game/rules/board.ts`: 지금 화면이 쓰는 임시 규칙이에요. 3단계에서 Phaser 판을 붙일 때 위의 규칙으로 바꿔요.
 - `src/game/session.ts`: 한 판의 진행. 저장은 콜백으로만 알려요.
 - `src/services`: Firebase 연결과 localStorage.
