@@ -17,16 +17,21 @@ cp .env_example .env      # .env가 없을 때만. 이미 있으면 덮어쓰지
 ## 실행
 
 ```bash
-npm run dev               # 개발 서버 http://localhost:5173
-npx firebase emulators:start --project demo-block-pang   # Auth 9099, Firestore 8080, 관리 화면 4000
+npm run dev:all           # 에뮬레이터를 켜고, 예시 랭킹을 넣고, 개발 서버까지 한 번에
+npm run dev               # 개발 서버만 http://localhost:5173
+npm run emulators         # 에뮬레이터만. Auth 9099, Firestore 8080, 관리 화면 http://localhost:4000
+npm run seed              # 켜져 있는 에뮬레이터에 예시 랭킹 10개 넣기. 이미 있으면 넣지 않아요
 ```
+
+`dev:all`은 `dev`, `emulators`와 함께 켤 수 없어요. 끌 때는 Ctrl+C를 **한 번만** 누르고 `Export complete`가 나올 때까지 기다리세요. 데이터가 `.emulator-data`에 남아 다음에 다시 불러와요. 창을 바로 닫으면 저장되지 않아요. 처음부터 다시 하려면 에뮬레이터를 끄고 이 폴더를 지우세요.
 
 지금은 화면이 Firebase를 부르지 않아서 에뮬레이터 없이도 모든 화면을 볼 수 있어요.
 
 ## 검사
 
 ```bash
-npm test                                      # 모든 테스트
+npm test                                      # 보안 규칙을 뺀 모든 테스트
+npm run test:rules                            # 보안 규칙 테스트. 전용 에뮬레이터를 다른 포트(8180)에 따로 켰다가 꺼요
 npx vitest run tests/board.test.ts            # 파일 하나
 npx vitest run -t "망치는 고른 블록만"          # 이름으로 하나
 npm run lint
@@ -45,7 +50,7 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 
 ## 지금 되는 것
 
-디자인의 모든 화면이 예시 데이터로 움직여요. Google 로그인, 계정 합치기, 랭킹은 흉내예요. 게임판은 임시로 React가 그리고, 개발 3단계에서 Phaser로 바꿔요. Firestore 규칙은 2단계 전까지 모두 막아 뒀어요.
+디자인의 모든 화면이 예시 데이터로 움직여요. Google 로그인, 계정 합치기, 랭킹은 흉내예요. 게임판은 임시로 React가 그리고, 개발 3단계에서 Phaser로 바꿔요. Firestore 보안 규칙은 준비됐지만 화면과는 아직 연결하지 않았어요.
 
 ## 구조
 
@@ -57,6 +62,9 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 - `src/game/rules/board.ts`: 지금 화면이 쓰는 임시 규칙이에요. 3단계에서 Phaser 판을 붙일 때 위의 규칙으로 바꿔요.
 - `src/game/session.ts`: 한 판의 진행. 저장은 콜백으로만 알려요.
 - `src/services`: Firebase 연결과 localStorage.
+- `firestore.rules`: 보안 규칙. `docs/PRD.md`의 코드와 똑같이 유지해요. 식을 1,000개까지만 계산할 수 있어서, 검사를 더할 때는 `npm run test:rules`로 꼭 확인해요.
+- `firebase.test.json`: 규칙 테스트 전용 포트. 개발용 에뮬레이터의 데이터를 지우지 않게 나눠 뒀어요.
+- `tools/seed`: 예시 랭킹. 에뮬레이터 주소가 아니면 바로 멈춰요.
 - `src/components/Frame.tsx`: 375×812 디자인을 화면에 맞추는 틀. 모자란 높이를 CSS 변수 `--short`로 줘요.
 
 서버가 없어 생기지 않는 상태는 개발 서버에서 주소로 볼 수 있어요: `/?state=blocked|inapp`, `/home?state=saving|busy|auth|read`, `/ranking?state=empty`, `/shop?state=fail`

@@ -1,14 +1,17 @@
-import { initializeApp } from 'firebase/app';
+import { getApps, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { env } from '../app/env';
 
-const app = initializeApp(env.firebase);
+// 개발 서버가 이 파일을 다시 불러와도 이미 만든 앱을 그대로 쓴다.
+const [existing] = getApps();
+const app = existing ?? initializeApp(env.firebase);
 export const auth = getAuth(app);
+// 오프라인 캐시는 켜지 않는다. 보조 저장은 src/services/local.ts가 맡는다.
 export const db = getFirestore(app);
 
-// 포트는 firebase.json과 같아야 한다.
-if (env.useEmulator) {
+// 포트는 firebase.json과 같아야 한다. 연결은 앱을 처음 만들 때 한 번만 한다.
+if (env.useEmulator && !existing) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
 }

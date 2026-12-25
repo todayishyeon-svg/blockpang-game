@@ -10,7 +10,11 @@
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "simulate": "tsx tools/simulate.ts"
+    "simulate": "tsx tools/simulate.ts",
+    "emulators": "firebase emulators:start --project demo-block-pang --import .emulator-data --export-on-exit=.emulator-data",
+    "seed": "tsx tools/seed/seed.ts",
+    "dev:all": "firebase emulators:exec --project demo-block-pang --ui --import .emulator-data --export-on-exit=.emulator-data \"npm run seed && npm run dev\"",
+    "test:rules": "firebase emulators:exec --config firebase.test.json --project demo-block-pang --only firestore \"vitest run tests/rules/\""
   },
   "dependencies": {
     "firebase": "^13.5.1",

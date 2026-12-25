@@ -8,7 +8,7 @@ const FIREBASE_KEYS = {
 type FirebaseConfig = Record<keyof typeof FIREBASE_KEYS, string>;
 
 /** 에뮬레이터에서는 .env에 실제 값이 있어도 쓰지 않는다. 실제 프로젝트를 건드리지 않게 하려는 것이다. */
-const EMULATOR_CONFIG: FirebaseConfig = { apiKey: 'demo', authDomain: 'localhost', projectId: 'demo-block-pang', messagingSenderId: 'demo', appId: 'demo' };
+const EMULATOR_CONFIG: FirebaseConfig = { apiKey: 'demo-key', authDomain: 'localhost', projectId: 'demo-block-pang', messagingSenderId: 'demo', appId: 'demo' };
 
 /** missing에는 비어 있는 변수의 이름만 담는다. 값은 화면이나 로그에 내보내지 않는다. */
 export function readEnv(source: Record<string, unknown>) {

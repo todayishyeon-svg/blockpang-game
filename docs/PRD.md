@@ -496,59 +496,71 @@ service cloud.firestore {
       return 'google.com' in request.auth.token.firebase.identities;
     }
 
-    function stage(d, id) {
-      return d.stages.get(id, { 'best': 0, 'stars': 0 });
+    // 규칙은 요청 하나에 식을 1,000개까지만 계산한다. 그래서 같은 검사를 두 번 하지 않는다.
+    function stage(m, id) {
+      return m.get(id, { 'best': 0, 'stars': 0 });
     }
-    function validStage(d, id) {
-      let s = stage(d, id);
-      return s.keys().hasOnly(['best', 'stars'])
-        && s.best is int && s.best >= 0 && s.best <= 15000
-        && s.stars is int && s.stars >= 0 && s.stars <= 3;
+    function validBest(s) {
+      return s.size() == 2 && s.best is int && s.best >= 0 && s.best <= 15000;
     }
-    function validStages(d) {
-      return d.stages is map
-        && d.stages.keys().hasOnly(['1','2','3','4','5','6','7','8','9','10'])
-        && validStage(d, '1') && validStage(d, '2') && validStage(d, '3')
-        && validStage(d, '4') && validStage(d, '5') && validStage(d, '6')
-        && validStage(d, '7') && validStage(d, '8') && validStage(d, '9')
-        && validStage(d, '10');
+    // 별이 정수인지는 validSave에서 코인으로 확인한다.
+    function validStages(m) {
+      let a = stage(m, '1');
+      let b = stage(m, '2');
+      let c = stage(m, '3');
+      let d = stage(m, '4');
+      let e = stage(m, '5');
+      let f = stage(m, '6');
+      let g = stage(m, '7');
+      let h = stage(m, '8');
+      let i = stage(m, '9');
+      let j = stage(m, '10');
+      return m.keys().hasOnly(['1','2','3','4','5','6','7','8','9','10'])
+        && [a.stars, b.stars, c.stars, d.stars, e.stars,
+            f.stars, g.stars, h.stars, i.stars, j.stars].hasOnly([0, 1, 2, 3])
+        && validBest(a) && validBest(b) && validBest(c) && validBest(d)
+        && validBest(e) && validBest(f) && validBest(g) && validBest(h)
+        && validBest(i) && validBest(j);
     }
-    function stars(d) {
-      return stage(d, '1').stars + stage(d, '2').stars + stage(d, '3').stars
-        + stage(d, '4').stars + stage(d, '5').stars + stage(d, '6').stars
-        + stage(d, '7').stars + stage(d, '8').stars + stage(d, '9').stars
-        + stage(d, '10').stars;
+    function stars(m) {
+      return m.get(['1', 'stars'], 0) + m.get(['2', 'stars'], 0)
+        + m.get(['3', 'stars'], 0) + m.get(['4', 'stars'], 0)
+        + m.get(['5', 'stars'], 0) + m.get(['6', 'stars'], 0)
+        + m.get(['7', 'stars'], 0) + m.get(['8', 'stars'], 0)
+        + m.get(['9', 'stars'], 0) + m.get(['10', 'stars'], 0);
     }
-    function score(d) {
-      return stage(d, '1').best + stage(d, '2').best + stage(d, '3').best
-        + stage(d, '4').best + stage(d, '5').best + stage(d, '6').best
-        + stage(d, '7').best + stage(d, '8').best + stage(d, '9').best
-        + stage(d, '10').best;
+    function score(m) {
+      return m.get(['1', 'best'], 0) + m.get(['2', 'best'], 0)
+        + m.get(['3', 'best'], 0) + m.get(['4', 'best'], 0)
+        + m.get(['5', 'best'], 0) + m.get(['6', 'best'], 0)
+        + m.get(['7', 'best'], 0) + m.get(['8', 'best'], 0)
+        + m.get(['9', 'best'], 0) + m.get(['10', 'best'], 0);
     }
-    function validItems(m) {
-      return m.keys().hasOnly(['hammer', 'shuffle', 'moves'])
-        && m.keys().hasAll(['hammer', 'shuffle', 'moves'])
-        && m.hammer is int && m.hammer >= 0
-        && m.shuffle is int && m.shuffle >= 0
-        && m.moves is int && m.moves >= 0;
+    // used가 0 이상이고 bought를 넘지 않으므로 bought도 0 이상이다.
+    function validItems(bought, used) {
+      return bought.size() == 3 && used.size() == 3
+        && bought.hammer is int && bought.shuffle is int && bought.moves is int
+        && used.hammer is int && used.shuffle is int && used.moves is int
+        && used.hammer >= 0 && used.hammer <= bought.hammer
+        && used.shuffle >= 0 && used.shuffle <= bought.shuffle
+        && used.moves >= 0 && used.moves <= bought.moves;
     }
     function coins(d) {
-      return 200 + 50 * stars(d) + 10 * d.replayClears
+      return 200 + 50 * stars(d.stages) + 10 * d.replayClears
         - 100 * d.bought.hammer - 80 * d.bought.shuffle - 150 * d.bought.moves;
     }
     function validName(n) {
       return n is string && n.size() >= 2 && n.size() <= 10;
     }
     function validSave(d) {
+      // 별이 하나라도 소수면 코인도 소수가 된다.
+      let balance = coins(d);
       return d.keys().hasOnly(['version', 'nickname', 'stages', 'replayClears',
           'bought', 'used', 'updatedAt'])
-        && d.version == 1 && validName(d.nickname) && validStages(d)
+        && d.version == 1 && validName(d.nickname) && validStages(d.stages)
         && d.replayClears is int && d.replayClears >= 0 && d.replayClears <= 10000
-        && validItems(d.bought) && validItems(d.used)
-        && d.used.hammer <= d.bought.hammer
-        && d.used.shuffle <= d.bought.shuffle
-        && d.used.moves <= d.bought.moves
-        && coins(d) >= 0
+        && validItems(d.bought, d.used)
+        && balance is int && balance >= 0
         && d.updatedAt == request.time;
     }
 
@@ -564,7 +576,7 @@ service cloud.firestore {
         && d.comment is string && d.comment.size() <= 20
         && d.clearedStages is int && d.clearedStages >= 0 && d.clearedStages <= 10
         && d.totalScore
-          == score(getAfter(/databases/$(db)/documents/saves/$(uid)).data)
+          == score(getAfter(/databases/$(db)/documents/saves/$(uid)).data.stages)
         && d.isSample == false
         && d.updatedAt == request.time;
     }
@@ -576,7 +588,8 @@ service cloud.firestore {
       allow update: if isOwner(uid) && linked()
         && validRanking(uid, request.resource.data)
         && request.resource.data.hidden == resource.data.hidden;
-      allow delete: if isOwner(uid);
+      // 숨긴 글을 지우고 다시 만들어 숨김을 푸는 것을 막는다.
+      allow delete: if isOwner(uid) && (resource == null || resource.data.hidden == false);
     }
 
     match /reports/{id} {
@@ -592,7 +605,7 @@ service cloud.firestore {
 }
 ```
 
-이 규칙은 아직 실행해 보지 않았다. 개발 2단계에서 에뮬레이터 테스트를 통과시킨 뒤에만 배포한다.
+이 코드는 `firestore.rules`와 같아야 한다. 고칠 때는 두 파일을 함께 고치고, `npm run test:rules`를 통과시킨 뒤에만 배포한다.
 
 ### 규칙만으로 막을 수 없는 것
 
