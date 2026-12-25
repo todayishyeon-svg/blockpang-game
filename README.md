@@ -43,7 +43,8 @@ npm run build                                 # 타입 검사를 먼저 하고 d
 - `src/app/router.tsx`: 모든 주소와 문지기(loader). 저장값을 바꾸고 화면을 옮겨도 엉뚱한 곳으로 가지 않도록 검사는 loader에서만 해요.
 - `src/app/env.ts`: 환경 변수를 읽는 유일한 곳이에요.
 - `src/app/player.ts`: 계정, 기록, 코인, 하던 판을 담는 저장소. 화면은 `usePlayer()`로 읽어요.
-- `src/game/rules`: 판 규칙. 순수 함수이고 난수는 인자로 받아요.
+- `src/game/rules/index.ts`: PRD 게임 규칙의 공개 함수예요. 받은 상태는 바꾸지 않고, 새 상태와 애니메이션용 단계별 기록을 돌려줘요. 난수 상태도 게임 상태 안에 있어서 같은 시드와 같은 행동이면 결과가 같아요.
+- `src/game/rules/board.ts`: 지금 화면이 쓰는 임시 규칙이에요. 3단계에서 Phaser 판을 붙일 때 위의 규칙으로 바꿔요.
 - `src/game/session.ts`: 한 판의 진행. 저장은 콜백으로만 알려요.
 - `src/services`: Firebase 연결과 localStorage.
 - `src/components/Frame.tsx`: 375×812 디자인을 화면에 맞추는 틀. 모자란 높이를 CSS 변수 `--short`로 줘요.
