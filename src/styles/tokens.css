@@ -8,6 +8,18 @@
   --block-yellow: #ffcb3d; /* 4 별 */
   --block-purple: #a65be0; /* 5 마름모 */
 
+  /* 게임판이 블록을 그릴 때 쓰는 색 (src/game/scenes/art.ts) */
+  --block-red-light: #ff8186; --block-red-shade: #c72f3c; --block-red-line: #8e1a28; --block-red-mark: #ff9a9c; --block-red-mark-line: #a81f2e; --block-red-face: #5c0f1c;
+  --block-sky-light: #7debf8; --block-sky-shade: #1c93c0; --block-sky-line: #0f6590; --block-sky-mark: #a6f4fc; --block-sky-mark-line: #1379a6; --block-sky-face: #0c4566;
+  --block-green-light: #97e95f; --block-green-shade: #3aa026; --block-green-line: #237016; --block-green-mark: #329520; --block-green-mark-line: #1f6413;
+  --block-orange-light: #ffb457; --block-orange-shade: #d8670f; --block-orange-line: #a0470a; --block-orange-mark: #d4620c; --block-orange-mark-line: #94400a;
+  --block-yellow-light: #ffe97a; --block-yellow-shade: #eba018; --block-yellow-line: #a8660a; --block-yellow-mark: #ffae1a; --block-yellow-mark-line: #a8620a;
+  --block-purple-light: #cc92fa; --block-purple-shade: #7f38be; --block-purple-line: #532088; --block-purple-mark: #7430b2; --block-purple-mark-line: #4b1b7e;
+  --block-rainbow: #4a3fa0;
+  --ice: #a9e4f7;
+  --ice-line: #2f86b4;
+  --star-line: #9a5208;
+
   /* PRD "화면 색과 글자" */
   --bg-top: #4cc3f0;
   --bg-mid: #6f7fe8;

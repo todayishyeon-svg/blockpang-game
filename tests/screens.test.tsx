@@ -47,6 +47,46 @@ vi.mock('firebase/firestore', () => ({
   },
 }));
 
+/** Phaser 대신 버튼으로 판을 움직인다. 실제 게임판은 board.test.tsx에서 확인한다. */
+vi.mock('../src/game/GameCanvas', async () => {
+  const { useEffect, useRef, useState } = await import('react');
+  const { applyMove, findHint, goalLeft } = await import('../src/game/rules');
+  type Props = Parameters<typeof import('../src/game/GameCanvas').GameCanvas>[0];
+  return {
+    GameCanvas({ onReady, onHud, onTurn, onCleared, onFailed }: Props) {
+      const [now, setNow] = useState(onReady);
+      const show = ({ game }: typeof now) => onHud({ score: game.score, moves: game.moves, left: goalLeft(game) });
+      const latest = useRef(show);
+      useEffect(() => { latest.current = show; });
+      useEffect(() => {
+        let off = () => {};
+        let gone = false;
+        // open()마다 모듈을 새로 읽어서, 지금 화면이 쓰는 통로를 가져온다.
+        void import('../src/game/bus').then(({ bus }) => { if (!gone) off = bus.on('game:start', (next) => { setNow(next); latest.current(next); }); });
+        return () => { gone = true; off(); };
+      }, []);
+      const move = (patch: object) => {
+        const before = { ...now.game, ...patch };
+        const { from, to } = findHint(before)!;
+        const { state: game } = applyMove(before, from, to);
+        setNow({ ...now, game });
+        onTurn({ game, used: now.used });
+        show({ ...now, game });
+        const end = { score: game.score, stars: game.stars, used: now.used };
+        if (game.status === 'won') onCleared(end);
+        if (game.status === 'lost') onFailed(end);
+      };
+      return (
+        <div>
+          <button onClick={() => move({})}>한 번 움직이기</button>
+          <button onClick={() => move({ score: 990 })}>성공하기</button>
+          <button onClick={() => move({ moves: 1, score: 400 })}>실패하기</button>
+        </div>
+      );
+    },
+  };
+});
+
 const user = userEvent.setup();
 const GUEST = { uid: 'me', isAnonymous: true };
 const GOOGLE = { uid: 'me', isAnonymous: false };
@@ -65,6 +105,8 @@ async function open(path: string | { pathname: string; state: unknown }, { settl
   return router;
 }
 const press = (name: string | RegExp, role = 'button') => user.click(screen.getByRole(role, { name }));
+const moves = (count: number) => within(screen.getByRole('region', { name: '목표' })).getByText(String(count));
+const leave = async () => { await press('일시정지'); await press('저장하고 홈으로'); };
 const dialog = () => within(screen.getByRole('dialog'));
 const put = (patch: Partial<Save> = {}) => server.docs.set('saves/me', { ...saveOf(patch), updatedAt: 'OLD' });
 const cleared = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [String(i + 1), { best: 2000, stars: 2 as const }]));
@@ -258,24 +300,24 @@ describe('한 판의 흐름', () => {
   it('하던 판을 이어서 하고, 새로 시작하면 버린다', async () => {
     await open('/stage/1');
     await press('게임 시작');
-    await press(/한 번 움직이기/);
-    expect(screen.getByText(/남은 이동 14번/)).toBeTruthy();
-    await press('홈');
+    await user.click(await screen.findByRole('button', { name: '한 번 움직이기' }));
+    expect(moves(14)).toBeTruthy();
+    await leave();
     expect(screen.getByText('스테이지 1, 이동 14번 남음')).toBeTruthy();
     await press('이어하기');
     expect(where).toBe('/play/1');
-    expect(await screen.findByText(/남은 이동 14번/)).toBeTruthy();
-    await press('홈');
+    expect(await waitFor(() => moves(14))).toBeTruthy();
+    await leave();
     await press('스테이지 1, 지금 도전할 차례');
     await press('게임 시작');
-    expect(await screen.findByText(/남은 이동 15번/)).toBeTruthy();
-    await press('홈');
+    expect(await waitFor(() => moves(15))).toBeTruthy();
+    await leave();
     expect(screen.queryByText(/하던 판이 있어요/)).toBeNull();
   });
 
   it('성공하면 결과를 보여 주고 서버에 저장한 뒤 다음 스테이지로 간다', async () => {
     await open('/play/1');
-    await press(/성공할 때까지/);
+    await press('성공하기');
     expect(await screen.findByRole('heading', { name: '스테이지 1 성공!' })).toBeTruthy();
     expect(where).toBe('/result/1');
     const saved = await waitFor(() => { const s = server.docs.get('saves/me') as unknown as Save; expect(s.replayClears).toBe(1); return s; });
@@ -291,7 +333,7 @@ describe('한 판의 흐름', () => {
   it('저장하지 못하면 결과 화면에서 안내하고, 적은 소감은 남는다', async () => {
     await open('/play/1');
     server.fail.set('get saves/me', 'unavailable');
-    await press(/성공할 때까지/);
+    await press('성공하기');
     const input = await screen.findByLabelText<HTMLInputElement>(/한 줄 소감/);
     await user.type(input, '재밌다');
     expect(await screen.findByText('이 기기에 저장했어요. 연결되면 서버에도 저장할게요')).toBeTruthy();
@@ -316,7 +358,7 @@ describe('한 판의 흐름', () => {
 
   it('실패하면 남은 목표를 보여 준다. 상점에 다녀와도 그 판이 남고, 홈으로 가면 버린다', async () => {
     await open('/play/1');
-    await press(/실패할 때까지/);
+    await press('실패하기');
     expect(where).toBe('/fail/1');
     expect(within(screen.getByRole('region', { name: '남은 목표' })).getByText(/점$/)).toBeTruthy();
     await press(/상점에서 이동 \+3 사기/);
@@ -324,20 +366,66 @@ describe('한 판의 흐름', () => {
     await press('돌아가기');
     expect(where).toBe('/fail/1');
     await press('처음부터 다시 하기');
-    expect(await screen.findByText(/남은 이동 15번, 0점/)).toBeTruthy();
-    await press(/실패할 때까지/);
+    expect(await waitFor(() => moves(15))).toBeTruthy();
+    await press('실패하기');
     await press('홈');
     expect(where).toBe('/');
     expect(screen.queryByText(/하던 판이 있어요/)).toBeNull();
   });
 
+  it('일시정지에서 계속하고, 처음부터 다시 하고, 포기할 수 있다', async () => {
+    await open('/play/1');
+    await press('한 번 움직이기');
+    await press('일시정지');
+    await press('계속하기');
+    expect(moves(14)).toBeTruthy();
+    await press('일시정지');
+    await press('처음부터 다시 하기');
+    expect(moves(15)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await press('한 번 움직이기');
+    await press('일시정지');
+    await press('이 판 포기하기');
+    expect(where).toBe('/');
+    expect(screen.queryByText(/하던 판이 있어요/)).toBeNull();
+  });
+
+  it('첫 판의 안내는 한 번 움직이면 사라지고 다시 나오지 않는다', async () => {
+    await open('/play/1');
+    expect(screen.getByText(/같은 블록 3개를 맞춰 보세요/)).toBeTruthy();
+    await press('한 번 움직이기');
+    expect(screen.queryByText(/같은 블록 3개를/)).toBeNull();
+    await press('일시정지');
+    await press('처음부터 다시 하기');
+    expect(screen.queryByText(/같은 블록 3개를/)).toBeNull();
+    cleanup();
+    localStorage.removeItem('blockpang:v2:me:session');
+    await open('/play/1');
+    expect(screen.queryByText(/같은 블록 3개를/)).toBeNull();
+  });
+
+  it('아이템이 없으면 상점을 안내하고, 다녀오면 하던 판이 이어진다', async () => {
+    put({ stages: cleared(1), replayClears: 1, bought: items(1) });
+    await open('/play/1');
+    await press('한 번 움직이기');
+    await press('섞기, 0개 남음');
+    await press('상점으로 가기');
+    expect(where).toBe('/shop');
+    await press('돌아가기');
+    await waitFor(() => moves(14));
+    await press('망치, 1개 남음');
+    expect(screen.getByText(/지울 블록을 하나 고르세요/)).toBeTruthy();
+    await press('망치 쓰기 취소');
+    expect(screen.queryByText(/지울 블록을/)).toBeNull();
+  });
+
   it('이동 +3은 한 번만 쓰고, 판을 버려도 쓴 개수가 저장된다', async () => {
     put({ stages: { 1: { best: 2000, stars: 2 } }, replayClears: 1, bought: items(0, 0, 1) });
     await open('/play/1');
-    await press(/실패할 때까지/);
+    await press('실패하기');
     await press(/이동 3번 더 하기/);
-    expect(await screen.findByText(/남은 이동 3번/)).toBeTruthy();
-    await press('홈');
+    expect(await waitFor(() => moves(3))).toBeTruthy();
+    await leave();
     await press('스테이지 1, 별 2개');
     await press('게임 시작');
     await waitFor(() => expect((server.docs.get('saves/me') as unknown as Save).used.moves).toBe(1));
@@ -432,7 +520,7 @@ describe('기록 삭제', () => {
     await remove();
     await waitFor(() => expect(where).toBe('/start'));
     removeItem.mockRestore();
-    expect([...new Set(server.log)].filter((x) => !/session|offer/.test(x))).toEqual(['rankings/me', 'saves/me', 'blockpang:v2:me:save', 'account']);
+    expect([...new Set(server.log)].filter((x) => !/session|offer|guide/.test(x))).toEqual(['rankings/me', 'saves/me', 'blockpang:v2:me:save', 'account']);
     expect(server.docs.size).toBe(0);
     expect(Object.keys(localStorage)).toEqual(['blockpang:v2:other:save']);
   });

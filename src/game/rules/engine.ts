@@ -2,7 +2,7 @@ import {
   MAX_ICE, areNeighbors, createBoard, createIce, findMove, isCell, isCombo, shuffleBoard, swapMakesLine, swapped,
 } from './grid';
 import { resolveBoard } from './resolve';
-import type { GameState, Result, Stage, Step } from './types';
+import type { GameState, Goal, Result, Stage, Step } from './types';
 
 export const COLOR_COUNT = 6;
 export const ADDED_MOVES = 3;
@@ -36,11 +36,20 @@ export const cloneStage = ({ id, kinds, moves, ice, goal, stars }: Stage): Stage
 
 export const iceBrokenOf = ({ stage, ice }: Pick<GameState, 'stage' | 'ice'>) => stage.ice - ice.filter(Boolean).length;
 
-/** 점수 목표에는 남은 이동 보너스를 넣지 않는다. */
+/** 목표마다 남은 만큼. 채운 목표는 0이다. 점수 목표에는 남은 이동 보너스를 넣지 않는다. */
+export function goalLeft(state: Pick<GameState, 'stage' | 'score' | 'bonus' | 'ice' | 'collected'>): Goal {
+  const { score, ice, collect } = state.stage.goal;
+  const left = (target: number, done: number) => Math.max(0, target - done);
+  return {
+    ...(score !== undefined && { score: left(score, state.score - state.bonus) }),
+    ...(ice !== undefined && { ice: left(ice, iceBrokenOf(state)) }),
+    ...(collect !== undefined && { collect: Object.fromEntries(Object.entries(collect).map(([color, count]) => [color, left(count, state.collected[Number(color)])])) }),
+  };
+}
+
 export function isGoalMet(state: Omit<GameState, 'status' | 'stars'>): boolean {
-  const { score = 0, ice = 0, collect = {} } = state.stage.goal;
-  return state.score - state.bonus >= score && iceBrokenOf(state) >= ice
-    && Object.entries(collect).every(([color, count]) => state.collected[Number(color)] >= count);
+  const { score = 0, ice = 0, collect = {} } = goalLeft(state);
+  return score === 0 && ice === 0 && Object.values(collect).every((count) => count === 0);
 }
 
 export const starsFor = ({ stars }: Stage, score: number) => (score >= stars[1] ? 3 : score >= stars[0] ? 2 : 1);

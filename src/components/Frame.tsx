@@ -33,13 +33,13 @@ interface FrameProps {
 
 /**
  * 모든 화면의 바깥 틀. --short는 디자인보다 모자란 높이(0~172px)라서,
- * 화면 CSS가 위쪽 여백을 줄이는 데 쓴다.
+ * 화면 CSS가 위쪽 여백을 줄이는 데 쓴다. --zoom은 게임 캔버스가 배율을 되돌리는 데 쓴다.
  */
 export function Frame({ rays, clouds = true, className = '', children }: FrameProps) {
   const [w, h] = useSyncExternalStore(subscribe, viewSize).split('x').map(Number);
   const { scale, width, height } = fitFrame(w, h);
   const short = Math.max(0, DESIGN_HEIGHT - height);
-  const style = { width, height, zoom: scale, '--short': `${short}px` } as CSSProperties;
+  const style = { width, height, zoom: scale, '--short': `${short}px`, '--zoom': scale } as CSSProperties;
   return (
     <main className={`frame ${className}`} style={style} data-short={short > 60 || undefined}>
       {rays && <img className="frame-rays" src={UI.rays} alt="" style={{ width: rays.size, height: rays.size, top: rays.top, opacity: rays.opacity }} />}

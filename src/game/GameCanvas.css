@@ -1,0 +1,6 @@
+/* 캔버스는 판의 테두리(판보다 2px 밖)에서 시작해 화면 아래까지 덮는다. */
+.game-canvas { position: absolute; left: 50%; top: calc(198px - var(--short) * 0.279); bottom: 0; width: 375px; margin-left: -187.5px; overflow: hidden; }
+.game-canvas::before { content: ''; position: absolute; left: 11px; top: 2px; width: 353px; height: 400px; border-radius: var(--radius-card); box-shadow: 0 12px 24px var(--shadow-35); clip-path: inset(100% -30px -40px); }
+/* 틀의 zoom을 되돌린다. 브라우저마다 다른 zoom 안의 좌표 계산에 기대지 않으려는 것이다. */
+.game-canvas > div { position: relative; zoom: calc(1 / var(--zoom)); width: calc(375px * var(--zoom)); height: calc(590px * var(--zoom)); }
+.game-canvas canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }

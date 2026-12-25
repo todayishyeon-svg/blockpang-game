@@ -8,6 +8,7 @@ import { Frame } from '../components/Frame';
 import { Icon } from '../components/Icon';
 import { Title } from '../components/parts';
 import { SaveNotice } from '../components/SaveNotice';
+import { goalLeft } from '../game/rules';
 import { GoalBlocks, goalItems } from './goals';
 import './HomeScreen.css';
 import './ResultScreens.css';
@@ -36,7 +37,7 @@ export function FailScreen() {
       <Title className="fail-title" size={38} line={48} stroke={9}>아깝다, 조금만 더!</Title>
       <section aria-label="남은 목표" className="card fail-goals">
         <h2>남은 목표</h2>
-        <div><GoalBlocks items={goalItems(game.stage, game)} /></div>
+        <div><GoalBlocks items={goalItems(goalLeft(game)).filter(({ count }) => count > 0)} /></div>
       </section>
       <SaveNotice className="fail-notice" />
       <div className="fail-actions">

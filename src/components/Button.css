@@ -19,7 +19,7 @@
 }
 .button-tile { flex: none; flex-direction: column; gap: 0; width: 64px; height: 64px; padding: 0 0 5px; font-size: 15px; line-height: 20px; }
 .icon-button {
-  flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0 0 3px;
+  flex: none; display: flex; align-items: center; justify-content: center; width: max(48px, 44px / var(--zoom, 1)); height: max(48px, 44px / var(--zoom, 1)); padding: 0 0 3px;
   border: 3px solid var(--grape); border-radius: var(--radius-button); background: var(--white); color: var(--grape);
   box-shadow: inset 0 -4px 0 var(--grape-line), 0 5px 12px var(--shadow-18);
 }

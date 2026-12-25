@@ -61,6 +61,7 @@ npm run simulate -- 100                       # 판 수를 줄여 빠르게
 - `src/services/auth.ts`: 게스트 시작, 로그아웃, 계정 삭제. 로그인 상태를 `subscribeAuth`로 알려요.
 - `src/services/erase.ts`: 기록 삭제. 랭킹, 세이브, 이 기기의 값, 계정 순서로 지워요.
 - `src/game/rules/index.ts`: PRD 게임 규칙의 공개 함수예요. 받은 상태는 바꾸지 않고, 새 상태와 애니메이션용 단계별 기록을 돌려줘요. 난수 상태도 게임 상태 안에 있어서 같은 시드와 같은 행동이면 결과가 같아요.
+- `src/game/GameCanvas.tsx`: Phaser 게임판을 React 화면에 붙이고 떼는 곳이에요. `src/game/scenes/BoardScene.ts`가 규칙의 기록을 순서대로 재생하고, 화면과는 `src/game/bus.ts`의 이벤트로만 이야기해요.
 - `src/data/stages.json`: 실제 스테이지 10개. `src/data/stages.ts`가 형식을 검사해서 읽어요.
 - `src/services/save.ts`: 세이브 저장. `loadSave(uid)`, `finishRun(result)`, `flush()`를 쓰고 `subscribeSave`로 바뀐 값을 들어요. 이 기기에 먼저 저장하고, 서버에는 트랜잭션으로 합쳐서 써요.
 - `src/services/saveData.ts`: 세이브 형식, 코인 계산, 합치기. 순수 함수만 있어요.

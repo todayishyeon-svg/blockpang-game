@@ -18,13 +18,13 @@ const row = { id: 'a', nickname: '팡팡왕', totalScore: 1, clearedStages: 1, c
 const game = createGame(STAGES[6], 1);
 
 it('정해진 이름으로 저장하고 그대로 읽는다', () => {
-  local.localSession('u1').write({ runId: 'r1', game });
+  local.localSession('u1').write({ runId: 'r1', game, used: { hammer: 1, shuffle: 2 } });
   local.localSave('u1').write(record);
   local.localPendingMerge.write({ uid: 'u1', save: saveOf() });
   local.localSettings.write({ bgm: true, sfx: false, vibration: true });
   local.localRankings.write({ savedAt: 5, rows: [row] });
   expect([...storage.data.keys()]).toEqual(['u1:session', 'u1:save', 'pendingMerge', 'settings', 'rankings'].map((name) => `blockpang:v2:${name}`));
-  expect(local.localSession('u1').read()).toEqual({ runId: 'r1', game });
+  expect(local.localSession('u1').read()).toEqual({ runId: 'r1', game, used: { hammer: 1, shuffle: 2 } });
   expect(local.localSave('u1').read()).toEqual(record);
   expect(local.localPendingMerge.read()).toEqual({ uid: 'u1', save: saveOf() });
   expect(local.localSettings.read()).toEqual({ bgm: true, sfx: false, vibration: true });

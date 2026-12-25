@@ -24,7 +24,7 @@ export function GoalSheet() {
         <div className="goal-head"><h2>스테이지 {stageId}</h2><IconButton icon="close" className="flat" aria-label="닫기" onClick={close} /></div>
         <p>아래 목표를 모두 채우면 성공이에요</p>
         <div className="goal-panel">
-          <GoalBlocks items={goalItems(stage)} />
+          <GoalBlocks items={goalItems(stage.goal)} />
           <div className="goal-moves"><strong>이동</strong><b className="jua">{stage.moves}</b><span>번 안에</span></div>
         </div>
         <div className="goal-best"><span>내 최고 점수</span><b className="jua">{best ? `${formatNumber(best)}점` : '아직 없어요'}</b></div>

@@ -1,22 +1,16 @@
 import { BLOCKS, BLOCK_NAMES, UI } from '../assets';
 import { formatNumber } from '../components/parts';
-import type { GameState, Stage } from '../game/rules';
-import { iceBrokenOf } from '../game/rules';
+import type { Goal } from '../game/rules';
 
 interface GoalItem { key: string; picture: string | null; name: string; count: number; unit: string }
 
-/** 목표를 그림과 개수로 바꾼다. game을 주면 아직 못 채운 만큼만 돌려준다. */
-export function goalItems({ goal }: Stage, game?: GameState): GoalItem[] {
-  const items: GoalItem[] = [];
-  const add = (item: Omit<GoalItem, 'count'>, target: number, done: number) => {
-    if (target > done) items.push({ ...item, count: target - done });
-  };
-  if (goal.score) add({ key: 'score', picture: null, name: '점수', unit: '점' }, goal.score, game ? game.score - game.bonus : 0);
-  if (goal.ice) add({ key: 'ice', picture: UI.ice, name: '얼음', unit: '개' }, goal.ice, game ? iceBrokenOf(game) : 0);
-  for (const [color, count] of Object.entries(goal.collect ?? {})) {
-    add({ key: color, picture: BLOCKS[Number(color)], name: BLOCK_NAMES[Number(color)], unit: '개' }, count, game ? game.collected[Number(color)] : 0);
-  }
-  return items;
+/** 목표를 그림과 개수로 바꾼다. 남은 목표(goalLeft)를 주면 채운 것은 0개로 나온다. */
+export function goalItems({ score, ice, collect = {} }: Goal): GoalItem[] {
+  return [
+    ...(score === undefined ? [] : [{ key: 'score', picture: null, name: '점수', count: score, unit: '점' }]),
+    ...(ice === undefined ? [] : [{ key: 'ice', picture: UI.ice, name: '얼음', count: ice, unit: '개' }]),
+    ...Object.entries(collect).map(([color, count]) => ({ key: color, picture: BLOCKS[Number(color)], name: BLOCK_NAMES[Number(color)], count, unit: '개' })),
+  ];
 }
 
 export function GoalBlocks({ items }: { items: GoalItem[] }) {

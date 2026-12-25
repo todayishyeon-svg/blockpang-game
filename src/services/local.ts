@@ -96,11 +96,13 @@ function parseLocalSave(value: unknown): LocalSave | null {
   return save && (runId === null || (typeof runId === 'string' && runId !== '')) ? { save, pending, runId, tempName } : null;
 }
 
-export interface Session { runId: string; game: GameState }
+/** used는 이 판에서 쓴 아이템. 판이 끝나야 세이브에 더해진다. */
+export interface Session { runId: string; game: GameState; used: { hammer: number; shuffle: number } }
 function parseSession(value: unknown): Session | null {
   if (!isRecord(value) || typeof value.runId !== 'string' || value.runId === '') return null;
   const game = restore(value.game);
-  return game && { runId: value.runId, game };
+  const { hammer = 0, shuffle = 0 } = isRecord(value.used) ? value.used : {};
+  return game && isCount(hammer) && isCount(shuffle) ? { runId: value.runId, game, used: { hammer, shuffle } } : null;
 }
 
 /** 계정을 합치는 중인 게스트의 기록 */
@@ -133,10 +135,12 @@ function parseRankings(value: unknown): RankingCache | null {
   return rows.every((row) => row !== null) ? { savedAt: value.savedAt, rows } : null;
 }
 
-export const localSession = (uid: string) => slot<Session>(`${uid}:session`, parseSession, ({ runId, game }) => ({ runId, game: serialize(game) }));
+export const localSession = (uid: string) => slot<Session>(`${uid}:session`, parseSession, ({ runId, game, used }) => ({ runId, game: serialize(game), used }));
 export const localSave = (uid: string) => slot(`${uid}:save`, parseLocalSave);
 /** 결과 화면의 계정 연결 권유를 닫았는지 */
 export const localOfferClosed = (uid: string) => slot(`${uid}:offerClosed`, (value) => (value === true ? value : null));
+/** 첫 판의 손가락 안내를 보았는지 */
+export const localGuideSeen = (uid: string) => slot(`${uid}:guideSeen`, (value) => (value === true ? value : null));
 // 아래 셋은 계정이 바뀌어도 이어져야 해서 uid로 나누지 않는다.
 export const localPendingMerge = slot('pendingMerge', parsePendingMerge);
 export const localSettings = slot('settings', parseSettings);
@@ -144,6 +148,6 @@ export const localRankings = slot('rankings', parseRankings);
 
 /** 한 계정의 기록을 이 기기에서 지운다. 소리 설정과 랭킹 보관본은 계정의 기록이 아니라서 남긴다. */
 export function clearLocal(uid: string): void {
-  for (const each of [localSession(uid), localSave(uid), localOfferClosed(uid)]) each.remove();
+  for (const each of [localSession(uid), localSave(uid), localOfferClosed(uid), localGuideSeen(uid)]) each.remove();
   if (localPendingMerge.read()?.uid === uid) localPendingMerge.remove();
 }

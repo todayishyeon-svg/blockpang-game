@@ -2,7 +2,8 @@
 import { STAGES } from '../data/stages';
 import { addMoves, createGame } from '../game/rules';
 import type { Session } from '../services/local';
-import { localSession } from '../services/local';
+import { localGuideSeen, localSession } from '../services/local';
+import type { Save } from '../services/save';
 import { coinsOf, finishRun, getSaveState } from '../services/save';
 import { isCount, isRecord } from '../services/saveData';
 
@@ -16,14 +17,17 @@ export const readRun = (uid: string) => localSession(uid).read();
 /** 이 스테이지에서 하던 판, 없으면 새 판. 새 판은 한 번 움직일 때까지 저장하지 않는다. */
 export function openRun(uid: string, stageId: number): Session {
   const saved = readRun(uid);
-  return saved?.game.stage.id === stageId ? saved : { runId: newRunId(), game: createGame(STAGES[stageId - 1], Math.floor(Math.random() * 2 ** 32)) };
+  return saved?.game.stage.id === stageId ? saved : { runId: newRunId(), game: createGame(STAGES[stageId - 1], Math.floor(Math.random() * 2 ** 32)), used: { hammer: 0, shuffle: 0 } };
 }
 
+/** 손가락 안내를 보여 줄 첫 판인지. 깬 기록이 없는 1번 스테이지에서 한 번만 보여 준다. */
+export const isFirstRun = (uid: string, stageId: number, save: Save) => stageId === 1 && Object.keys(save.stages).length === 0 && !localGuideSeen(uid).read();
+
 /** 같은 판은 finishRun이 한 번만 반영한다. */
-function report({ runId, game }: Session) {
+function report({ runId, game, used }: Session) {
   void finishRun({
     runId, stage: game.stage.id, cleared: game.status === 'won', score: game.score, stars: game.stars,
-    used: { hammer: 0, shuffle: 0, moves: game.movesAdded ? 1 : 0 },
+    used: { ...used, moves: game.movesAdded ? 1 : 0 },
   });
 }
 
@@ -60,7 +64,7 @@ export function continueRun(uid: string): boolean {
   const saved = readRun(uid);
   const result = saved && addMoves(saved.game);
   if (!result?.ok) return false;
-  localSession(uid).write({ runId: newRunId(), game: result.state });
+  localSession(uid).write({ runId: newRunId(), game: result.state, used: { hammer: 0, shuffle: 0 } });
   return true;
 }
 
